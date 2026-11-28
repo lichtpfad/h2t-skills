@@ -138,7 +138,7 @@ jobs:
 
   closed-without-trace:
     # An issue closed in the last 7 days must have a commit that names it (#N) — anywhere in
-    # history — unless it was closed as not planned. A `type:decision` issue resolves in the
+    # history — or have been closed by a merged PR/commit of any repo, unless it was closed as not planned. A `type:decision` issue resolves in the
     # tracker, not in code: a comment on it (the resolution) is its trace. "closes #N" is written in CLAUDE.md;
     # this is the mechanism. Self-contained: GITHUB_TOKEN reads issues of the calling repo.
     # Needs `issues: read` on the token. A called workflow may only DOWNGRADE the caller's
@@ -160,18 +160,24 @@ jobs:
         run: |
           since=$(date -u -d '7 days ago' +%Y-%m-%d)
           bad=""
+          # GitHub itself records what closed the issue: the `closer` of its last ClosedEvent is a
+          # merged PR or a commit, in ANY repo ("Closes owner/repo#N" in another repo's PR). null =
+          # closed by hand. The signal sits on the issue, so it needs no read access to the source repo.
+          closed_by_pr_or_commit() {
+            gh api graphql -F n="$1" -f o="${GITHUB_REPOSITORY%%/*}" -f r="${GITHUB_REPOSITORY#*/}"               -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){timelineItems(itemTypes:CLOSED_EVENT,last:1){nodes{... on ClosedEvent{closer{__typename}}}}}}}'               --jq '.data.repository.issue.timelineItems.nodes[0].closer.__typename // empty' | grep -q .
+          }
           while IFS=$'\t' read -r num reason decision comments; do
             [ -z "$num" ] && continue
             [ "$reason" = "NOT_PLANNED" ] && continue
             if [ "$decision" = "true" ] && [ "$comments" -gt 0 ]; then continue; fi
             # `#394` (closing keywords) or `[394]` (h2t-transcription titles its commits that way)
-            if ! git log --all --oneline -E --grep="(#|\[)${num}([^0-9]|$)" | grep -q .; then
+            if ! git log --all --oneline -E --grep="(#|\[)${num}([^0-9]|$)" | grep -q . && ! closed_by_pr_or_commit "$num"; then
               bad="$bad #$num"
             fi
           done < <(gh issue list --state closed --search "closed:>=$since" --limit 100 --json number,stateReason,labels,comments --jq '.[] | "\(.number)\t\(.stateReason)\t\(any(.labels[]; .name == "type:decision"))\t\(.comments | length)"')
           if [ -n "$bad" ]; then
             echo "::error title=closed-without-trace::issues closed since $since with no commit naming them:$bad"
-            echo "Reopen, or close as 'not planned', or push the commit with 'closes #N' (a type:decision issue: post its resolution comment)."
+            echo "Reopen, or close as 'not planned', or push the commit with 'closes #N' or close it by a merged PR in any repo (a type:decision issue: post its resolution comment)."
             exit 1
           fi
           echo "every issue closed since $since has a commit"
