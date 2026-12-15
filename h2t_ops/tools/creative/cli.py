@@ -7,7 +7,9 @@ directory, and style-create wrote new profiles into the plugin cache. `assemble`
 profile up there first, then in the 3.x directory `~/.h2t/creative/profiles/` (read only,
 until the migration moves it), then among the shipped ones. `verify` checks a built deck
 against the approved text its markdown names (`h2t_ops.tools.creative.fidelity`). `recipe` turns
-that deck markdown into the recipe `assemble` reads (`h2t_ops.tools.creative.deckmd`).
+that deck markdown into the recipe `assemble` reads (`h2t_ops.tools.creative.deckmd`). `check`
+opens a built deck in Chrome and checks what was drawn: fonts, consistency between slides,
+screenshots against a baseline (`h2t_ops.tools.creative.deckcheck`).
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from pathlib import Path
 from h2t_ops.core import paths, store
 from h2t_ops.resources import resource_dir
 
-USAGE = "usage: h2t-creative {root,profiles-dir,assemble,recipe,verify} [args]"
+USAGE = "usage: h2t-creative {root,profiles-dir,assemble,recipe,verify,check} [args]"
 
 
 def user_profiles_dir() -> Path:
@@ -91,6 +93,54 @@ def verify(args: list[str]) -> int:
     return 0 if report["ok"] else 1
 
 
+def check(args: list[str]) -> int:
+    from h2t_ops.tools.creative import deckcheck
+
+    ap = argparse.ArgumentParser(
+        prog="h2t-creative check",
+        description="Open a built deck in Chrome, slide by slide: the font that drew each text, the title "
+                    "and header tag on every slide, a screenshot per slide. Exit 1 on a fail finding.")
+    ap.add_argument("--page", required=True, help="built page, e.g. dist/index.html")
+    ap.add_argument("--out", required=True, help="directory for slide-NN.png and report.json")
+    ap.add_argument("--baseline", help="directory of an earlier --out: report which slides changed")
+    ap.add_argument("--slide", default=".slide", help="selector of one slide (default: assembler markup)")
+    ap.add_argument("--headline", default=".slide-headline", help="selector of the slide title")
+    ap.add_argument("--kicker", default=".kicker", help="selector of the header tag above the title")
+    ap.add_argument("--hash", default="#slide-{n}", help="URL hash that opens slide n (default: assembler)")
+    ap.add_argument("--except", dest="except_", default="",
+                    help="slide numbers left out of the consistency check, e.g. 1,15")
+    ap.add_argument("--width", type=int, default=1920)
+    ap.add_argument("--height", type=int, default=1080)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(args)
+    out = Path(a.out)
+    try:
+        slides = deckcheck.measure(Path(a.page), out, slide_sel=a.slide, headline_sel=a.headline,
+                                   kicker_sel=a.kicker, hash_format=a.hash, width=a.width, height=a.height)
+    except deckcheck.BrowserMissing as e:
+        print(f"ERROR: {e}. The deck is unchecked.", file=sys.stderr)
+        return 3
+    skip = {int(x) for x in a.except_.split(",") if x.strip()}
+    findings = deckcheck.judge_fonts(slides) + deckcheck.judge_consistency(slides, skip)
+    report = {"ok": not any(f["level"] == "fail" for f in findings), "slides": len(slides),
+              "findings": findings,
+              "shots": deckcheck.compare_shots(out, Path(a.baseline)) if a.baseline else None}
+    store.replace(out / "report.json", json.dumps({**report, "measured": slides}, ensure_ascii=False, indent=2),
+                  place="repo", dest=True)
+    if a.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report["ok"] else 1
+    for f in findings:
+        where = f["slide"] if isinstance(f["slide"], int) else ",".join(map(str, f["slide"]))
+        print(f'{f["level"].upper()} [{f["check"]}] slide {where}: {f["message"]}')
+    if report["shots"]:
+        sh = report["shots"]
+        print(f'shots: same {sh["same"]}, changed {[c["slide"] for c in sh["changed"]]}, '
+              f'new {sh["new"]}, gone {sh["gone"]}')
+    print(("PASS" if report["ok"] else "FAIL") + f": {len(slides)} slides, screenshots in {out}")
+    return 0 if report["ok"] else 1
+
+
 def recipe(args: list[str]) -> int:
     import yaml
 
@@ -141,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
         return recipe(args[1:])
     if command == "verify":
         return verify(args[1:])
+    if command == "check":
+        return check(args[1:])
     if command in {"-h", "--help"}:
         print(__doc__.splitlines()[0])
         print(USAGE)

@@ -4,6 +4,18 @@ One CHANGELOG for the whole pack from 4.0.0 on. The per-plugin files
 (`plugins/*/CHANGELOG.md`) are the history up to 3.x; their `Unreleased` entries ship in
 4.0.0.
 
+## Unreleased
+
+### Creative
+
+- `h2t-creative check --page dist/index.html --out qa`: opens every slide in Chrome and checks
+  what was drawn. Fonts: the font that drew each text over CDP, Hebrew named apart, including
+  text in iframes; a system font on a page with its own fonts fails. Consistency: one style
+  for the title and the header tag across slides, the title in one place, no text style on
+  one slide only. Screenshots per slide, and with `--baseline` the slides that changed.
+  Playwright comes with the new extra `creative-qa`. The deck skill runs it as Step 3c. Each
+  check caught a defect on the MiDRASH deck (14.12.2026) that the eye and the CSS missed.
+
 ## 4.1.3
 
 ### Dropbox
