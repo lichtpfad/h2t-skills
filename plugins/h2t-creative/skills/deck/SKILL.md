@@ -1,12 +1,13 @@
 ---
 name: deck
 description: "Generates a multi-file HTML presentation deck using the h2t-creative assembler pipeline. Keyboard navigation (←/→/Space), fixed slide menu, optional fx/. Performs mandatory Playwright QA per slide at 1440px. Delivery halted if Playwright unavailable. Triggers: 'deck', 'create presentation', 'make slides', 'презентация', 'h2t-creative:deck'"
-compatibility: "Assembly needs the h2t-ops CLI (h2t-creative). The QA step runs h2t-creative:browser-qa, whose
-  browser comes from npx @playwright/mcp — Node is the prerequisite, and its absence marks
+compatibility: "Assembly needs the h2t-ops CLI (h2t-creative). `h2t-creative check` needs the
+  creative-qa extra (Playwright) and a Chrome; the QA step runs h2t-creative:browser-qa, whose
+  browser comes from npx @playwright/mcp, and Node is the prerequisite. A missing browser marks
   the result unverified rather than stopping delivery."
 metadata:
   author: lichtpfad
-  version: 1.3.0
+  version: 1.4.0
 ---
 
 # h2t-creative: deck
@@ -171,6 +172,36 @@ h2t-creative verify --deck deck.md --page ./dist/index.html --json
 Exit 1: `missing`, `misplaced` and `stale_omit` in the JSON say what is wrong; `omitted`
 and `renamed` are the decisions to show the user. Fix the deck markdown and repeat from
 Step 2; do not go on to QA with a failing verify.
+
+## Step 3c: Check what was drawn
+
+```bash
+h2t-creative check --page ./dist/index.html --out ./qa --json
+```
+
+It opens every slide in Chrome and reports three things the screenshots and the CSS hide:
+
+- **fonts**: the font that actually drew each text, Hebrew named apart. A glyph drawn by a
+  system font on a page that loads its own fonts is a `fail`.
+- **consistency**: the title and the header tag (`.kicker`) have one style on every slide
+  (`fail` otherwise), the title does not move between slides, no text style appears on one
+  slide only (`warn`). The cover is left out; `--except 1,12` leaves out more slides.
+- **screenshots**: `qa/slide-NN.png`. After an edit, run again with `--out ./qa2 --baseline ./qa`:
+  `shots.changed` lists the slides that changed and the box that did. Show the user that list
+  when they asked for a change on one slide only.
+
+Exit 1: fix the profile or the recipe and repeat from Step 3. Exit 3: no Playwright or no
+Chrome; `h2t-setup sync --extra creative-qa` adds Playwright and keeps it on every later sync
+(from a developer checkout, `h2t-setup dev-sync --extra creative-qa`), or deliver and say
+these checks did not run.
+
+A deck made by hand, not by the assembler, needs its own selectors, for example
+`--slide "#deck > section" --headline h2 --kicker .eyebrow --hash "#{n}"`. Iframes with
+diagrams (`srcdoc` or a file beside the deck) are measured too.
+
+Why these three: on the MiDRASH deck (14.12.2026) the CSS named the deck font while Arial
+Hebrew drew the vowel signs on one slide, two reference slides had different title sizes,
+and only a screenshot diff proved that a late edit changed one slide.
 
 ## Step 4: Playwright QA
 

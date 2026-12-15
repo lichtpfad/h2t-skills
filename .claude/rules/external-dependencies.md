@@ -20,6 +20,7 @@ Measured 2026-08-28 across the 29 shipped `SKILL.md`.
 | `npx` | `h2t-dev:pre-merge-check` | ships with Node |
 | `llm-kb-engine` | `h2t-ops:kb` | `uv tool install`; KB location from `H2T_KB_ROOT` |
 | `npx` + `@playwright/mcp` | `h2t-creative:browser-qa` | fetched on demand; Node is the prerequisite, first run pulls a Chromium build |
+| `playwright` (Python) + Chrome | `h2t-creative check` (`h2t-creative:deck` Step 3c) | extra `creative-qa`; uses the system Chrome, else Playwright's own Chromium; exit 3 if neither |
 | `mcp__anysite` | `h2t-ops:research` | MCP server, alternative path |
 
 Environment variables that gate behaviour: `H2T_KB_ROOT` (read by `llm-kb-engine`, not the

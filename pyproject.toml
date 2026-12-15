@@ -53,6 +53,10 @@ h2t-setup = "h2t_ops.setup.cli:main"
 # `h2t-drawio generate` builds diagrams with drawpyo; nothing else in the package needs it,
 # so it stays out of the base install. Pinned to the version CI has run against.
 drawio = ["drawpyo==0.2.5"]
+# `h2t-creative check` drives Chrome over CDP; it uses the system Chrome when there is one,
+# so no browser download is needed. Pillow, for the screenshot diff, is already pulled in
+# by rapidocr.
+creative-qa = ["playwright>=1.49"]
 
 [tool.hatch.build.targets.wheel]
 # `lib` is not shipped as a top-level package: it is about as generic a name as a
