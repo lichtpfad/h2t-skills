@@ -1,6 +1,7 @@
 """Gmail CLI adapter. argparse only at module scope; client imported in handlers."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 PROVIDER = "gmail"
@@ -14,6 +15,11 @@ def register(subparsers: Any) -> None:
         sp.add_argument("--signature", default=None, metavar="VARIANT",
                         help="append this variant from about-me/signatures.md "
                              "(e.g. А, or the full heading)")
+
+    def add_preview(sp):
+        # Prints what would go out and sends nothing: the outward-door contract (#756).
+        sp.add_argument("--preview", action="store_true",
+                        help="print recipient, final text, sha256 and checklist path; send nothing")
 
     def add_fmt(sp):
         sp.add_argument("--json", dest="as_json", action="store_true",
@@ -54,6 +60,7 @@ def register(subparsers: Any) -> None:
     add_fmt(sp)
 
     snp = cmds.add_parser("send", help="Send a message")
+    add_preview(snp)
     snp.add_argument("to")
     snp.add_argument("subject")
     snp.add_argument("body", nargs="?")
@@ -66,6 +73,7 @@ def register(subparsers: Any) -> None:
     add_fmt(snp)
 
     dp = cmds.add_parser("draft", help="Create a draft")
+    add_preview(dp)
     dp.add_argument("to")
     dp.add_argument("subject")
     dp.add_argument("body", nargs="?")
@@ -78,12 +86,14 @@ def register(subparsers: Any) -> None:
 
     dsp = cmds.add_parser("draft-send",
                           help="Send an existing draft by id; Gmail removes it from Drafts")
+    add_preview(dsp)
     dsp.add_argument("draft_id", help="the draft id `draft`/`reply`/`forward` printed")
     dsp.add_argument("--confirm-send", dest="confirm_send", action="store_true",
                      help="required — nothing is sent without it")
     add_fmt(dsp)
 
     rep = cmds.add_parser("reply", help="Reply to a thread (draft by default)")
+    add_preview(rep)
     rep.add_argument("thread_id")
     rep.add_argument("--body", dest="body", default=None)
     rep.add_argument("--file", dest="file", default=None)
@@ -93,6 +103,7 @@ def register(subparsers: Any) -> None:
     add_fmt(rep)
 
     fwp = cmds.add_parser("forward", help="Forward a message (draft by default)")
+    add_preview(fwp)
     fwp.add_argument("message_id")
     fwp.add_argument("--to", dest="to", required=True)
     fwp.add_argument("--body", dest="body", default=None)
@@ -175,8 +186,11 @@ def run(args) -> Any:
         except FileNotFoundError as e:
             raise UsageError(f"file not found: {path}") from e
 
-    client = GmailClient()
     cmd = args.gmail_cmd
+    if getattr(args, "preview", False):
+        from h2t_ops.core import outward
+        return outward.report(preview(args), _fmt(args) == "json")
+    client = GmailClient()
     if cmd == "list":
         page = client.list_messages_page(
             max_results=args.max, query=args.query, unread_only=args.unread)
@@ -296,3 +310,53 @@ def run(args) -> Any:
             )
         return client.delete_thread(args.thread_id, args.confirm_subject)
     raise UsageError(f"unknown gmail subcommand: {cmd}")
+
+
+def _body(args) -> str | None:
+    """The text a send/draft/reply/forward carries, the signature appended — as run() builds it."""
+    from h2t_ops.connectors.gmail import signature
+    from h2t_ops.core.errors import UsageError
+
+    path = getattr(args, "file", None)
+    if path:
+        try:
+            body = Path(path).read_text(encoding="utf-8")
+        except FileNotFoundError as e:
+            raise UsageError(f"file not found: {path}") from e
+    else:
+        body = getattr(args, "body", None)
+    return signature.append(body, getattr(args, "signature", None))
+
+
+def _reply_target(thread_id: str) -> tuple[str, str]:
+    from h2t_ops.connectors.gmail.client import GmailClient
+    last, to = GmailClient().reply_target(thread_id)
+    subject = last.get("subject") or ""
+    return to, subject if subject.lower().startswith("re:") else f"Re: {subject}"
+
+
+def _draft(draft_id: str) -> dict:
+    from h2t_ops.connectors.gmail.client import GmailClient
+    return GmailClient().get_draft(draft_id)
+
+
+def preview(args) -> Any:
+    """What a one-way gmail command will send (#756). Reads Gmail only where the command does:
+    a reply's recipient comes from the thread, a draft-send's text from the draft."""
+    from h2t_ops.core.errors import UsageError
+    from h2t_ops.core.outward import Preview
+
+    cmd = args.gmail_cmd
+    if cmd in ("send", "draft"):
+        return Preview("gmail", cmd, args.to, _body(args) or "", args.subject)
+    if cmd == "reply":
+        to, subject = _reply_target(args.thread_id)
+        return Preview("gmail", cmd, to, _body(args) or "", subject)
+    if cmd == "forward":
+        return Preview("gmail", cmd, args.to, _body(args) or "",
+                       f"переслать письмо {args.message_id}")
+    if cmd == "draft-send":
+        d = _draft(args.draft_id)
+        return Preview("gmail", cmd, d.get("to", ""), d.get("body", ""), d.get("subject", ""))
+    raise UsageError(f"gmail {cmd}: not an outward command")
+

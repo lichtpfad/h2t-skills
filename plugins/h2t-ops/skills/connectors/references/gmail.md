@@ -20,6 +20,56 @@
 - Prefer draft over send when user intent is ambiguous.
 - Do not include raw email bodies, addresses, or private snippets in GitHub issues.
 
+## The outward door: checklist, then the owner's click (#756)
+
+`draft`, `reply`, `forward`, `send` and `draft-send` here, and `send`, `send-file` and
+`forward-message` in Telegram, are one-way: once the message is out it cannot be taken back.
+A PreToolUse hook of h2t-core holds every such call. It runs only after the owner presses
+"yes" in a Claude Code prompt that shows the recipient, the risk level and the final text.
+A `--confirm-send` flag does not replace that click: the agent sets the flag itself.
+
+1. Run the same command with `--preview`. It sends nothing and prints the recipient, the
+   final text (signature included), its `sha256` and the `checklist:` path.
+2. At level 2 or 3, write the checklist to that path:
+
+   ```markdown
+   ---
+   sha256: <the sha256 from --preview>
+   to: <the to from --preview>
+   ---
+
+   ## понимание
+   What the incoming message asks and what the addressee expects now; each point answered or open.
+
+   ## утверждения
+   Every claim in the text and its source.
+   ```
+
+   Level 3 adds `## судьи`: what the independent judges found and what changed.
+3. Run the command without `--preview`. The owner sees the prompt.
+
+The levels and the sections per level come from `~/.h2t/config/outward.yaml`:
+
+```yaml
+default_level: 2
+checklist:
+  2: [понимание, утверждения]
+  3: [понимание, утверждения, судьи]
+recipients:            # first match wins; * as in a file name
+  - match: "*@kanzlei.example"
+    level: 3
+  - match: me
+    level: 1           # a prompt, no checklist
+```
+
+Without that file every recipient is level 2 and the prompt says no rules exist for them.
+
+The hook refuses, with the reason: no checklist, a checklist for another text (the text
+changed after the check, or the signature was added later), an empty section, a `$(...)` or
+`$VAR` in the call (pass the text with `--file`), two outward calls in one command, and any
+failure of the hook itself. `draft-send` needs no checklist: it sends the draft as Gmail
+holds it, which the owner may have rewritten.
+
 ## Commands
 
 ```bash

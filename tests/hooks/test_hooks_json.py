@@ -55,6 +55,9 @@ TIMEOUTS = {
     # SessionStart and SessionEnd: a draft or a record write and up to four git calls (5 s cap
     # each, normally 10 ms); budget in tests/hooks/test_budgets.py.
     "session-pulse": 10,
+    # Builds the preview in-process; a reply reads its recipient from Gmail (network). A
+    # timeout is a refusal (hooks/run and `onFailure: block`), so the margin is generous.
+    "outward-door": 30,
 }
 
 
