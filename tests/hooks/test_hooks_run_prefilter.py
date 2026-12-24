@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from h2t_ops.hooks.commit_guard import commit_dirs
 from h2t_ops.hooks.new_repo_hint import command_creates_repo
 from h2t_ops.hooks.plan_closer import extract_pr_number
 from tests.hooks import hook_cases as hc
@@ -29,6 +30,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="bash is not on PATH")
 ACTS = {
     "plan-closer": lambda command: extract_pr_number(command) is not None,
     "new-repo-hint": command_creates_repo,
+    "commit-guard": lambda command: bool(commit_dirs(command, "/tmp")),
 }
 # Spellings the handlers' regexes accept and a literal substring match might not.
 VARIANTS = [
@@ -36,6 +38,7 @@ VARIANTS = [
     "git init", "git -C /tmp/x init", "git  init", "cd x && git\tinit", "(git init)",
     "gh repo create lichtpfad/x", "gh\trepo  create x", "h2t-scaffold-project create --id x",
     "ls -la", "git status", "gh pr view 408", "git commit -m 'gh pr merge 12'",
+    "git -C /tmp/x commit -m y", "cd x && git commit -am y", "GIT_EDITOR=true git\tcommit",
 ]
 
 

@@ -33,7 +33,7 @@ NAMES_3X = {"gather-on-skill", "gather-on-prompt", "inject-h2t-context", "struct
             "session-end-reap-codex", "layout-precommit", "bulk-precommit",
             "secrets-precommit", "on-stop", "post-git-commit-docs-lint"}
 # Hooks added after 3.x (#566); no 3.x caller, so no name to keep.
-NEW_NAMES = {"session-pulse", "outward-door"}
+NEW_NAMES = {"session-pulse", "outward-door", "commit-guard"}
 
 
 def test_handlers_are_keyed_by_the_3x_handler_names():

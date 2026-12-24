@@ -58,6 +58,7 @@ TIMEOUTS = {
     # Builds the preview in-process; a reply reads its recipient from Gmail (network). A
     # timeout is a refusal (hooks/run and `onFailure: block`), so the margin is generous.
     "outward-door": 30,
+    "commit-guard": 10,
 }
 
 
