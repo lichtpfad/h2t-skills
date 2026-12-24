@@ -25,6 +25,11 @@
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run\" outward-door 29",
             "timeout": 30,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run\" commit-guard 9",
+            "timeout": 10
           }
         ]
       },

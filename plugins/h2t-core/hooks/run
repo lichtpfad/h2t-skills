@@ -32,6 +32,7 @@ case "$name" in
   plan-closer) [[ $input == *merge* ]] || exit 0 ;;                       # gh\s+pr\s+merge
   new-repo-hint) [[ $input == *init* || $input == *create* ]] || exit 0 ;; # git init, * create
   # Every one-way subcommand (ConnectorSpec.one_way) holds send, draft, reply or forward.
+  commit-guard) [[ $input == *commit* ]] || exit 0 ;;                     # git ... commit
   outward-door) [[ ( $input == *gmail* || $input == *telegram* ) &&
                    ( $input == *send* || $input == *draft* || $input == *reply* ||
                      $input == *forward* ) ]] || exit 0 ;;
