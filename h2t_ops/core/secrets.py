@@ -75,6 +75,20 @@ def candidate_secret_files(env_file: Path | None = None) -> list[Path]:
     return [*(p for p in new if p.is_file()), *(p for _, p in legacy_sources())]
 
 
+def unreadable_files() -> list[Path]:
+    """The candidate files that exist and cannot be read as UTF-8 text (#713). Paths only:
+    nothing of their contents leaves this function."""
+    out = []
+    for path in candidate_secret_files():
+        try:
+            path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except (UnicodeDecodeError, OSError):
+            out.append(path)
+    return out
+
+
 def _new_values() -> dict[str, str]:
     """Keys with a value in the new files; an empty KEY= is not a value (not migrated)."""
     out: dict[str, str] = {}

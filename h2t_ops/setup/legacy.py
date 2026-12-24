@@ -239,6 +239,26 @@ def _secret_present(key: str, home: Path) -> bool:
     return secrets.get(key) is not None
 
 
+def _secret_row(connector: str, key: str, *, label: str | None = None, fallback: bool = False,
+                live: str = "skipped") -> dict[str, Any]:
+    """One row of the matrix for a connector that needs one key. A secrets file that cannot
+    be read makes the row an error naming the file, not the whole check (#713); its
+    contents are never reported."""
+    from h2t_ops.core import secrets
+
+    label = label or key
+    try:
+        present = fallback or _secret_present(key, Path())
+    except (UnicodeDecodeError, OSError):
+        files = ", ".join(str(p) for p in secrets.unreadable_files()) or "a secrets file"
+        return {"connector": connector, "status": "error",
+                "checks": {label: f"unreadable: {files} could not be read as UTF-8 text; "
+                                  "re-save it as UTF-8 and run the check again"},
+                "live": live}
+    return {"connector": connector, "status": "ready" if present else "missing",
+            "checks": {label: "present" if present else "missing"}, "live": live}
+
+
 def _file_status(path: Path) -> dict[str, str]:
     return {"path": str(path), "status": "present" if path.is_file() else "missing"}
 
@@ -479,9 +499,14 @@ def _telegram_status() -> dict[str, dict[str, str]]:
     from h2t_ops.core import paths, secrets
     from h2t_ops.core.errors import ConfigError
 
-    keys = {k: secrets.get(k) for k in ("TELEGRAM_API_ID", "TELEGRAM_API_HASH")}
     config = {"path": str(secrets.provider_file("telegram")), "status": "present"}
-    if not all(keys.values()):
+    try:
+        keys = {k: secrets.get(k) for k in ("TELEGRAM_API_ID", "TELEGRAM_API_HASH")}
+    except (UnicodeDecodeError, OSError):   # #713: name the file, never its contents
+        keys = None
+        bad = ", ".join(str(p) for p in secrets.unreadable_files()) or config["path"]
+        config = {"path": bad, "status": "unreadable"}
+    if keys is not None and not all(keys.values()):
         legacy_cfg = paths.legacy("telegram") / "config.json"
         try:
             legacy = secrets.telegram_legacy_config() or {}
@@ -545,37 +570,19 @@ def connector_matrix(home: Path | None = None, *, live: bool = False, include_pa
         {"connector": "calendar", "status": _ready_if_files(google), "checks": google, "live": "skipped"},
         {"connector": "gmail", "status": _ready_if_files(google), "checks": google, "live": "skipped"},
         {"connector": "drive", "status": _ready_if_files(google), "checks": google, "live": "skipped"},
-        {
-            "connector": "notion",
-            "status": "ready" if _secret_present("NOTION_API_TOKEN", home) or paths.legacy("notion.token").is_file() else "missing",
-            "checks": {"token": "present" if _secret_present("NOTION_API_TOKEN", home) or paths.legacy("notion.token").is_file() else "missing"},
-            "live": "skipped",
-        },
+        _secret_row("notion", "NOTION_API_TOKEN", label="token",
+                    fallback=paths.legacy("notion.token").is_file()),
         {
             "connector": "telegram",
             "status": "ready" if telegram["config"]["status"] == "present" else "missing",
             "checks": telegram,
             "live": "skipped",
         },
-        {
-            "connector": "meetgeek",
-            "status": "ready" if _secret_present("MEETGEEK_API_KEY", home) else "missing",
-            "checks": {"MEETGEEK_API_KEY": "present" if _secret_present("MEETGEEK_API_KEY", home) else "missing"},
-            "live": "skipped",
-        },
-        {
-            "connector": "granola",
-            "status": "ready" if _secret_present("GRANOLA_API_KEY", home) else "missing",
-            "checks": {"GRANOLA_API_KEY": "present" if _secret_present("GRANOLA_API_KEY", home) else "missing"},
-            "live": "skipped",
-        },
+        _secret_row("meetgeek", "MEETGEEK_API_KEY"),
+        _secret_row("granola", "GRANOLA_API_KEY"),
         _social_check(),
-        {
-            "connector": "research",
-            "status": "ready" if _secret_present("EXA_API_KEY", home) else "missing",
-            "checks": {"EXA_API_KEY": "present" if _secret_present("EXA_API_KEY", home) else "missing"},
-            "live": "skipped_paid" if not include_paid else "skipped",
-        },
+        _secret_row("research", "EXA_API_KEY",
+                    live="skipped_paid" if not include_paid else "skipped"),
     ]
     if live and h2t_ops_path:
         _attach_live_checks(checks, h2t_ops_path, include_paid, runner)

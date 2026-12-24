@@ -4,45 +4,47 @@ Use this checklist when installing `h2t-core` / `h2t-ops` for another user.
 
 ## Access
 
-The repository is private. The installer requires read access to:
-
-```text
-https://github.com/lichtpfad/h2t-skills
-```
-
-Ask the user for their GitHub username and add them with read access before
-installing.
+The repository is public. Nothing has to be granted before installing, and nothing has to
+be cloned.
 
 ## Install
 
-In Claude Code:
-
-```text
-/plugin marketplace add lichtpfad/h2t-skills
-/plugin install h2t-core@lichtpfad
-/plugin install h2t-ops@lichtpfad
-/reload-plugins
-```
-
-Then run:
-
-```text
-/h2t-core:setup doctor
-/h2t-core:setup install-h2t-ops
-/h2t-core:setup connectors-check
-```
-
-CLI smoke:
+Take the bootstrap command of the current release from the README, section
+[Install For A User](../README.md#install-for-a-user). It changes with every release, so it
+is not copied here. It installs the CLI and the plugins at one version:
 
 ```bash
-h2t-ops --version
+uvx --isolated ... h2t-setup sync
+```
+
+To keep the install output for debugging, run the same command through a log:
+
+```bash
+script -q h2t-install-log.txt uvx --isolated ... h2t-setup sync   # macOS
+script -q -c 'uvx --isolated ... h2t-setup sync' h2t-install-log.txt   # Linux
+```
+
+```powershell
+Start-Transcript h2t-install-log.txt
+uvx --isolated ... h2t-setup sync
+Stop-Transcript
+```
+
+Then, in Claude Code, `/reload-plugins` or a new session.
+
+Checks:
+
+```bash
+h2t-ops version
+h2t-ops setup doctor --json
+h2t-ops setup connectors-check --json
 h2t-ops connectors
-h2t-ops drive --help
 ```
 
 ## Debug Log To Send Back
 
-Ask the user to run the commands below and send the resulting `h2t-debug-log.txt`.
+Ask the user to run the commands below and send the resulting `h2t-debug-log.txt`, with
+`h2t-install-log.txt` if the install failed.
 
 ### macOS / Linux
 
@@ -60,7 +62,7 @@ Ask the user to run the commands below and send the resulting `h2t-debug-log.txt
   command -v h2t-ops || true
   claude --version || true
   uv --version || true
-  h2t-ops --version || true
+  h2t-ops version || true
   echo
   echo "## plugins"
   ls -la ~/.claude/plugins 2>/dev/null || true
@@ -97,15 +99,15 @@ Add-Section "tools" {
   Get-Command claude, uv, h2t-ops -ErrorAction SilentlyContinue
   claude --version
   uv --version
-  h2t-ops --version
+  h2t-ops version
 }
 Add-Section "plugins" {
   Get-ChildItem "$env:USERPROFILE\.claude\plugins" -Force -ErrorAction SilentlyContinue
   Get-Content "$env:USERPROFILE\.claude\plugins\installed_plugins.json" -ErrorAction SilentlyContinue
 }
 Add-Section "h2t setup" {
-  py -3 "$env:USERPROFILE\.claude\plugins\cache\lichtpfad\h2t-core\latest\skills\setup\scripts\setup_h2t.py" doctor --json
-  py -3 "$env:USERPROFILE\.claude\plugins\cache\lichtpfad\h2t-core\latest\skills\setup\scripts\setup_h2t.py" connectors-check --json
+  h2t-ops setup doctor --json
+  h2t-ops setup connectors-check --json
 }
 Add-Section "h2t-ops" {
   h2t-ops connectors
