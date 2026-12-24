@@ -11,7 +11,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from h2t_ops.core import paths
+from h2t_ops.core import paths, store
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ def render(p: Preview) -> str:
 def report(p: Preview, as_json: bool):
     """What `--preview` returns. Creates the checklist folder, so the path it names can be
     written at once; nothing else is touched."""
-    checks_dir().mkdir(parents=True, exist_ok=True)
+    store.mkdir(checks_dir(), place="run")
     if as_json:
         return {"channel": p.channel, "action": p.action, "to": p.to, "subject": p.subject,
                 "text": p.text, "sha256": p.sha256, "checklist": str(checklist_path(p.sha256))}

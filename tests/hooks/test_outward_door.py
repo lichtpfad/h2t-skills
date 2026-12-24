@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -67,7 +68,7 @@ def config(text: str) -> None:
 
 # 1
 def test_reply_without_checklist_is_refused_with_what_is_missing(letter):
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "нет листа проверки" in reply.text
     assert str(outward.checklist_path(outward.digest(BODY))) in reply.text
@@ -76,7 +77,7 @@ def test_reply_without_checklist_is_refused_with_what_is_missing(letter):
 # 2
 def test_reply_with_its_checklist_asks_the_owner(letter):
     checklist(BODY)
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert not reply.block and reply.decision == "ask"
     assert "anna@kanzlei.example" in reply.text
     assert "Hallo Anna," in reply.text
@@ -86,20 +87,20 @@ def test_reply_with_its_checklist_asks_the_owner(letter):
 # 3
 def test_a_checklist_for_another_text_is_refused(letter):
     checklist("Hallo Anna, alte Fassung\n")
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "к другому тексту" in reply.text
 
 
 def test_a_checklist_whose_digest_does_not_match_its_name_is_refused(letter):
     checklist(BODY, sha="0" * 64)
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
 
 
 def test_an_empty_section_is_refused(letter):
     checklist(BODY, sections={"понимание": "", "утверждения": "есть"})
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "понимание" in reply.text
 
@@ -107,14 +108,14 @@ def test_an_empty_section_is_refused(letter):
 # 4
 def test_send_without_checklist_is_refused(letter):
     reply = outward_door.handle(
-        event(f"h2t-ops gmail send anna@kanzlei.example Unterlagen --file {letter}"))
+        event(f"h2t-ops gmail send anna@kanzlei.example Unterlagen --file {shlex.quote(str(letter))}"))
     assert reply.block
 
 
 # 7
 def test_no_config_asks_with_the_no_rules_mark(letter):
     checklist(BODY)
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.decision == "ask"
     assert "правил для этого адресата нет" in reply.text
     assert "уровень 2" in reply.text
@@ -123,7 +124,7 @@ def test_no_config_asks_with_the_no_rules_mark(letter):
 def test_a_configured_level_3_recipient_needs_the_judges_section(letter):
     config("recipients:\n  - match: '*@kanzlei.example'\n    level: 3\n")
     checklist(BODY)
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "судьи" in reply.text
 
@@ -138,7 +139,7 @@ def test_level_1_asks_without_a_checklist():
 def test_an_unreadable_config_is_refused(letter):
     config("recipients: [unclosed\n")
     checklist(BODY)
-    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {letter}"))
+    reply = outward_door.handle(event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "outward.yaml" in reply.text
 
@@ -148,11 +149,11 @@ def test_the_signature_is_part_of_the_checked_text(letter, monkeypatch):
     monkeypatch.setattr(signature, "resolve", lambda name: "Stas Glazov\nStudio")
     checklist(BODY)  # checked without the signature
     reply = outward_door.handle(
-        event(f"h2t-ops gmail reply 18c --file {letter} --signature Studio"))
+        event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))} --signature Studio"))
     assert reply.block and "к другому тексту" in reply.text
     checklist(BODY.rstrip() + "\n\nStas Glazov\nStudio")
     reply = outward_door.handle(
-        event(f"h2t-ops gmail reply 18c --file {letter} --signature Studio"))
+        event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))} --signature Studio"))
     assert reply.decision == "ask"
 
 
@@ -178,13 +179,13 @@ def test_commands_that_send_nothing_pass(command):
                                     "H2T_X=1 ", "h2t-ops gmail list; "])
 def test_every_spelling_of_the_call_is_held(prefix, letter):
     reply = outward_door.handle(
-        event(f"{prefix}h2t-ops gmail send anna@kanzlei.example S --file {letter}"))
+        event(f"{prefix}h2t-ops gmail send anna@kanzlei.example S --file {shlex.quote(str(letter))}"))
     assert reply.block or reply.decision
 
 
 def test_the_legacy_ingest_spelling_is_held(letter):
     reply = outward_door.handle(
-        event(f"h2t-ops ingest gmail send anna@kanzlei.example S --file {letter}"))
+        event(f"h2t-ops ingest gmail send anna@kanzlei.example S --file {shlex.quote(str(letter))}"))
     assert reply.block or reply.decision
 
 
@@ -206,7 +207,7 @@ def test_a_call_hidden_in_a_string_is_refused(command):
 def test_two_outward_calls_in_one_command_are_refused(letter):
     checklist(BODY, to="@anna")
     reply = outward_door.handle(event(
-        f"h2t-ops telegram send @anna --file {letter} && h2t-ops telegram send @bob --file {letter}"))
+        f"h2t-ops telegram send @anna --file {shlex.quote(str(letter))} && h2t-ops telegram send @bob --file {shlex.quote(str(letter))}"))
     assert reply.block
     assert "одно" in reply.text
 
@@ -224,7 +225,7 @@ def test_preview_and_hook_agree_on_the_checklist_path(letter, capsys):
     checklist(BODY)
     assert Path(printed) == outward.checklist_path(outward.digest(BODY))
     assert outward_door.handle(
-        event(f"h2t-ops gmail reply 18c --file {letter}")).decision == "ask"
+        event(f"h2t-ops gmail reply 18c --file {shlex.quote(str(letter))}")).decision == "ask"
 
 
 def test_the_ask_envelope_is_the_permission_decision():
