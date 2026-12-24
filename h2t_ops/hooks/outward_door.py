@@ -234,7 +234,7 @@ def handle(event: dict) -> Reply:
         rules = _rules()
     except ValueError as exc:
         return _refuse(f"настройка уровней outward.yaml: {exc}")
-    level, ruled = _level(rules, p.channel, p.to)
+    level, ruled = _level(rules, p.channel, p.recipients)
 
     risk = f"Риск: уровень {level}" + ("" if ruled else f", {NO_RULES}")
     if p.action == "draft-send":
@@ -250,6 +250,8 @@ def handle(event: dict) -> Reply:
             return _refuse(refusal)
 
     lines = [f"Наружу: {p.channel} {p.action} → {p.to}"]
+    lines += [f"{name}: {value}" for name, value in (("Копия", p.cc), ("Скрытая копия", p.bcc))
+              if value]
     if p.subject:
         lines.append(f"Тема: {p.subject}")
     lines += [risk, check, _shown(p.text)]

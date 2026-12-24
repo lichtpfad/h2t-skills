@@ -21,6 +21,11 @@ def register(subparsers: Any) -> None:
         sp.add_argument("--preview", action="store_true",
                         help="print recipient, final text, sha256 and checklist path; send nothing")
 
+    def add_copies(sp):
+        # Cc and Bcc (#720); the outward-door hook takes the level over them too.
+        sp.add_argument("--cc", nargs="+", default=None, metavar="ADDR")
+        sp.add_argument("--bcc", nargs="+", default=None, metavar="ADDR")
+
     def add_fmt(sp):
         sp.add_argument("--json", dest="as_json", action="store_true",
                         help="raw machine-readable envelope")
@@ -69,6 +74,7 @@ def register(subparsers: Any) -> None:
     snp.add_argument("--thread-id", dest="thread_id")
     snp.add_argument("--reply-to", dest="reply_to")
     snp.add_argument("--draft", action="store_true")
+    add_copies(snp)
     add_signature(snp)
     add_fmt(snp)
 
@@ -81,6 +87,7 @@ def register(subparsers: Any) -> None:
     dp.add_argument("--attach", nargs="+")
     dp.add_argument("--thread-id", dest="thread_id")
     dp.add_argument("--reply-to", dest="reply_to")
+    add_copies(dp)
     add_signature(dp)
     add_fmt(dp)
 
@@ -99,6 +106,7 @@ def register(subparsers: Any) -> None:
     rep.add_argument("--file", dest="file", default=None)
     rep.add_argument("--send", dest="send", action="store_true")
     rep.add_argument("--confirm-send", dest="confirm_send", action="store_true")
+    add_copies(rep)
     add_signature(rep)
     add_fmt(rep)
 
@@ -109,6 +117,7 @@ def register(subparsers: Any) -> None:
     fwp.add_argument("--body", dest="body", default=None)
     fwp.add_argument("--send", dest="send", action="store_true")
     fwp.add_argument("--confirm-send", dest="confirm_send", action="store_true")
+    add_copies(fwp)
     add_signature(fwp)
     add_fmt(fwp)
 
@@ -229,6 +238,8 @@ def run(args) -> Any:
             as_draft=as_draft,
             thread_id=getattr(args, "thread_id", None),
             reply_to_message_id=getattr(args, "reply_to", None),
+            cc=getattr(args, "cc", None),
+            bcc=getattr(args, "bcc", None),
         )
         if _fmt(args) == "json":
             return {"id": result["id"], "draft": as_draft}
@@ -250,6 +261,8 @@ def run(args) -> Any:
             body=body,
             send=getattr(args, "send", False),
             confirm_send=getattr(args, "confirm_send", False),
+            cc=getattr(args, "cc", None),
+            bcc=getattr(args, "bcc", None),
         )
         # The resolved recipient is printed so a wrong address is visible at once (#498).
         if _fmt(args) == "json":
@@ -265,6 +278,8 @@ def run(args) -> Any:
             body=signature.append(getattr(args, "body", None), getattr(args, "signature", None)),
             send=getattr(args, "send", False),
             confirm_send=getattr(args, "confirm_send", False),
+            cc=getattr(args, "cc", None),
+            bcc=getattr(args, "bcc", None),
         )
         if _fmt(args) == "json":
             return {"id": result.get("id"), "draft": not getattr(args, "send", False),
@@ -347,16 +362,19 @@ def preview(args) -> Any:
     from h2t_ops.core.outward import Preview
 
     cmd = args.gmail_cmd
+    copies = {"cc": ", ".join(getattr(args, "cc", None) or []),
+              "bcc": ", ".join(getattr(args, "bcc", None) or [])}
     if cmd in ("send", "draft"):
-        return Preview("gmail", cmd, args.to, _body(args) or "", args.subject)
+        return Preview("gmail", cmd, args.to, _body(args) or "", args.subject, **copies)
     if cmd == "reply":
         to, subject = _reply_target(args.thread_id)
-        return Preview("gmail", cmd, to, _body(args) or "", subject)
+        return Preview("gmail", cmd, to, _body(args) or "", subject, **copies)
     if cmd == "forward":
         return Preview("gmail", cmd, args.to, _body(args) or "",
-                       f"переслать письмо {args.message_id}")
+                       f"переслать письмо {args.message_id}", **copies)
     if cmd == "draft-send":
         d = _draft(args.draft_id)
-        return Preview("gmail", cmd, d.get("to", ""), d.get("body", ""), d.get("subject", ""))
+        return Preview("gmail", cmd, d.get("to", ""), d.get("body", ""), d.get("subject", ""),
+                       cc=d.get("cc", ""), bcc=d.get("bcc", ""))
     raise UsageError(f"gmail {cmd}: not an outward command")
 
