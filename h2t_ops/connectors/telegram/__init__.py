@@ -8,4 +8,5 @@ CONNECTOR = ConnectorSpec(
     help="Work with Telegram dialogs and messages",
     client="h2t_ops.connectors.telegram.client:TelegramClientAdapter",
     register=register,
+    one_way=frozenset({"send", "send-file", "forward-message"}),
 )

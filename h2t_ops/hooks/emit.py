@@ -27,6 +27,9 @@ class Reply:
     # A separate line for the human, for the events whose `text` goes to the model.
     # plan-closer and new-repo-hint send the two readers different texts.
     notice: str = ""
+    # PreToolUse only: "ask" puts the call before the owner, `text` is the reason shown
+    # in the permission prompt (outward-door, #756). A block stays exit 2.
+    decision: str = ""
 
 
 def _clean(text: str) -> str:
@@ -37,6 +40,10 @@ def _clean(text: str) -> str:
 
 def envelope(event_name: str, reply: Reply) -> dict | None:
     text, notice = _clean(reply.text), _clean(reply.notice)
+    if reply.decision and event_name == "PreToolUse":
+        return {"hookSpecificOutput": {"hookEventName": event_name,
+                                       "permissionDecision": reply.decision,
+                                       "permissionDecisionReason": text}}
     if event_name in MODEL_EVENTS:
         env: dict = {}
         if notice:

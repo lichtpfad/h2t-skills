@@ -17,6 +17,9 @@ class ConnectorSpec:
     help: str
     client: str                      # lazy "module:attr" — resolved on demand only
     register: Callable[[Any], None]
+    # One-way doors: subcommands whose effect cannot be taken back (a sent message).
+    # The outward-door hook holds each one for a checklist and the owner's click (#756).
+    one_way: frozenset[str] = frozenset()
 
 
 def discover() -> Iterator[ConnectorSpec]:

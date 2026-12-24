@@ -11,6 +11,11 @@ def register(subparsers: Any) -> None:
     p = subparsers.add_parser("telegram", help="Work with Telegram dialogs and messages")
     cmds = p.add_subparsers(dest="telegram_cmd", required=True)
 
+    def add_preview(sp: Any) -> None:
+        # Prints what would go out and sends nothing: the outward-door contract (#756).
+        sp.add_argument("--preview", action="store_true",
+                        help="print recipient, final text, sha256 and checklist path; send nothing")
+
     def add_json(sp: Any) -> None:
         sp.add_argument(
             "--json",
@@ -73,6 +78,7 @@ def register(subparsers: Any) -> None:
     add_json(messages)
 
     send = cmds.add_parser("send", help="Send a text message to an entity")
+    add_preview(send)
     send.add_argument("entity")
     group = send.add_mutually_exclusive_group(required=True)
     group.add_argument("--message")
@@ -100,6 +106,7 @@ def register(subparsers: Any) -> None:
     add_json(search)
 
     send_file = cmds.add_parser("send-file", help="Send a file attachment to an entity")
+    add_preview(send_file)
     send_file.add_argument("entity")
     send_file.add_argument("path", help="local file path to send")
     send_file.add_argument("--caption", default=None, help="optional caption for the file")
@@ -124,6 +131,7 @@ def register(subparsers: Any) -> None:
     add_json(download_media)
 
     forward_msg = cmds.add_parser("forward-message", help="Forward a message to another entity")
+    add_preview(forward_msg)
     forward_msg.add_argument("to_entity", help="destination entity (username, chat id, or 'me')")
     forward_msg.add_argument("--from", dest="from_entity", required=True, help="source entity")
     forward_msg.add_argument("--message-id", dest="message_id", type=int, required=True)
@@ -192,8 +200,11 @@ def run(args: Any) -> Any:
         except FileNotFoundError as exc:
             raise UsageError(f"file not found: {path}") from exc
 
-    client = TelegramClientAdapter()
     cmd = args.telegram_cmd
+    if getattr(args, "preview", False):
+        from h2t_ops.core import outward
+        return outward.report(preview(args), getattr(args, "as_json", False))
+    client = TelegramClientAdapter()
     if cmd == "auth-status":
         return client.auth_status()
     if cmd == "auth-request-code":
@@ -257,3 +268,28 @@ def run(args: Any) -> Any:
     if cmd == "search":
         return _rows(client.search_channels(" ".join(args.query), limit=args.limit))
     raise UsageError(f"unknown telegram subcommand: {cmd}")
+
+
+def preview(args: Any) -> Any:
+    """What a one-way telegram command will send (#756), built as run() builds it. Local only."""
+    from h2t_ops.core.errors import UsageError
+    from h2t_ops.core.outward import Preview
+
+    cmd = args.telegram_cmd
+    if cmd == "send":
+        if getattr(args, "message", None) is not None:
+            text = args.message
+        else:
+            try:
+                text = Path(args.file).read_text(encoding="utf-8")
+            except FileNotFoundError as exc:
+                raise UsageError(f"file not found: {args.file}") from exc
+        return Preview("telegram", cmd, args.entity, (text or "").strip())
+    if cmd == "send-file":
+        caption = getattr(args, "caption", None) or ""
+        return Preview("telegram", cmd, args.entity, f"[файл {args.path}]\n{caption}".rstrip())
+    if cmd == "forward-message":
+        return Preview("telegram", cmd, args.to_entity,
+                       f"[переслать сообщение {args.message_id} из {args.from_entity}]")
+    raise UsageError(f"telegram {cmd}: not an outward command")
+

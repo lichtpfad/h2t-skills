@@ -33,6 +33,8 @@
 - `send-file` sends the file as a Telegram attachment (binary). The existing `send --file` command reads a local file as *text* and sends the text content — these are distinct operations.
 - Telegram digest/tasks/research/students workflows are not connector operations.
 - Do not include raw chat text, phone numbers, or private usernames in GitHub issues.
+- `send`, `send-file` and `forward-message` are held by the outward door: `--preview`, a
+  checklist for that text, then the owner's click. See `gmail.md`, "The outward door".
 
 ## Commands
 

@@ -371,13 +371,7 @@ class GmailClient:
     ) -> dict[str, Any]:
         if send and not confirm_send:
             raise UsageError("gmail reply: --confirm-send is required with --send")
-        thread = self.get_thread(thread_id)
-        messages = thread.get("messages") or []
-        if not messages:
-            raise UsageError(f"gmail reply: thread has no messages: {thread_id}")
-        last, to_addr = self._reply_target(thread_id, messages)
-        if not to_addr:
-            raise UsageError(f"gmail reply: no recipient — newest message in {thread_id} has no From")
+        last, to_addr = self.reply_target(thread_id)
         subject = last.get("subject") or ""
         # Threading headers carry the RFC 822 Message-ID; the Gmail API id means
         # nothing to other mail clients (#498).
@@ -394,6 +388,26 @@ class GmailClient:
             as_draft=not send,
         )
         return {**result, "to": to_addr}
+
+    def reply_target(self, thread_id: str) -> tuple[dict[str, Any], str]:
+        """The message a reply answers and its recipient: the reply and its preview (#756)."""
+        thread = self.get_thread(thread_id)
+        messages = thread.get("messages") or []
+        if not messages:
+            raise UsageError(f"gmail reply: thread has no messages: {thread_id}")
+        last, to_addr = self._reply_target(thread_id, messages)
+        if not to_addr:
+            raise UsageError(f"gmail reply: no recipient — newest message in {thread_id} has no From")
+        return last, to_addr
+
+    def get_draft(self, draft_id: str) -> dict[str, Any]:
+        """A draft's message, parsed like any message: what draft-send would send (#756)."""
+        try:
+            draft = self.service.users().drafts().get(
+                userId="me", id=draft_id, format="full").execute()
+        except HttpError as e:
+            raise _map_http_error(e, op=f"get draft {draft_id}") from e
+        return self._parse_message(draft["message"])
 
     @staticmethod
     def _reply_target(thread_id: str, messages: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
