@@ -299,14 +299,15 @@ Session:   h2t-core:session-start | h2t-core:handoff | h2t-core:init-project | h
 Setup:     h2t-core:setup           (install, repair, doctor, connector readiness)
 Report:    h2t-core:report-issue    (an h2t skill, hook or command is broken → upstream issue, never a local patch)
 Research:  h2t-ops:research        (Exa semantic search — use for any web/news/paper lookup)
-Connectors: h2t-ops:connectors     (Google, Notion, Telegram, MeetGeek command map and safety)
+Connectors: h2t-ops:connectors     (Google, Notion, Telegram, MeetGeek, Granola, Dropbox command map and safety)
 Daily:     h2t-ops:daily-brief     (daily ops brief from connected sources)
 Docs:      h2t-dev:docs-lint | h2t-dev:docs-sync-labels
 Diagrams:  h2t-arch:drawio | h2t-arch:diagram-node
 
 Commands:  h2t-ops | h2t-gather | h2t-handoff | h2t-activity-log  (on PATH after 'uv tool install')
 Python:    skills resolve their own interpreter — never build a path to one
-Config:    ~/.h2t/config/  (domains.yaml, repo-mapping.yaml, secrets/)
+Config:    ~/.h2t/config/  (user.yaml, paths.yaml, domains.yaml, repo-mapping.yaml)
+Secrets:   ~/.h2t/secrets/ (shared/, local/); resolve with h2t-ops paths get secret:<name>
 Standards: bundled in h2t-dev skill references — load via Read when needed
 ```
 
