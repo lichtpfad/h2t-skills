@@ -11,7 +11,7 @@ listed in config/commit-guard.yaml by their GitHub `owner/name` (a path differs 
 each pass written to logs/commit-guard.jsonl.
 
     allow:
-      - lichtpfad/config      # fnmatch, case-insensitive: lichtpfad/* allows all of them
+      - acme/config           # fnmatch, case-insensitive: acme/* allows all of them
 
 Not covered: a commit made by a script the agent started (no Bash command names it), and a
 `git commit` inside a `bash -c` string.
