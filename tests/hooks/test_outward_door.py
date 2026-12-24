@@ -301,3 +301,25 @@ def test_a_hung_handler_is_a_refusal(wrapper):
     # The watchdog limit is the second argument: 1 s against a handler that sleeps 20.
     done, _ = wrapper("h2t-ops gmail send a b c", handler="sleep 20", limit="1")
     assert done.returncode == 2
+
+
+@pytest.mark.parametrize("flag", ["--cc", "--bcc"])
+def test_a_copy_recipient_raises_the_level(letter, flag):
+    """#720: the accountant in Cc is the accountant; the level is the highest of To, Cc, Bcc."""
+    config("recipients:\n  - match: '*@kanzlei.example'\n    level: 3\n")
+    checklist(BODY, to="me@own.example")
+    reply = outward_door.handle(event(
+        f"h2t-ops gmail send me@own.example S --file {shlex.quote(str(letter))} "
+        f"{flag} anna@kanzlei.example"))
+    assert reply.block
+    assert "судьи" in reply.text
+
+
+def test_the_window_names_the_copy_recipients(letter):
+    checklist(BODY, to="me@own.example")
+    reply = outward_door.handle(event(
+        f"h2t-ops gmail send me@own.example S --file {shlex.quote(str(letter))} "
+        f"--cc anna@kanzlei.example --bcc bob@kanzlei.example"))
+    assert reply.decision == "ask"
+    assert "Копия: anna@kanzlei.example" in reply.text
+    assert "Скрытая копия: bob@kanzlei.example" in reply.text

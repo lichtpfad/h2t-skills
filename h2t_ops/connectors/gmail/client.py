@@ -245,6 +245,8 @@ class GmailClient:
         thread_id: str | None = None,
         reply_to_message_id: str | None = None,
         references: str | None = None,
+        cc: list[str] | None = None,
+        bcc: list[str] | None = None,
     ) -> dict[str, Any]:
         if thread_id and reply_to_message_id:
             self._refuse_draft_reply_target(thread_id, reply_to_message_id)
@@ -257,6 +259,10 @@ class GmailClient:
             if not encoded_to:
                 raise UsageError(f"gmail: no recipient address in {to!r}")
             message["to"] = encoded_to
+            for header, addrs in (("cc", cc), ("bcc", bcc)):   # #720, encoded as To (#504)
+                encoded = ", ".join(formataddr(a) for a in getaddresses(addrs or []) if a[1])
+                if encoded:
+                    message[header] = encoded
             message["subject"] = subject
             if reply_to_message_id:
                 message["In-Reply-To"] = reply_to_message_id
@@ -368,6 +374,8 @@ class GmailClient:
         body_file: str | None = None,
         send: bool = False,
         confirm_send: bool = False,
+        cc: list[str] | None = None,
+        bcc: list[str] | None = None,
     ) -> dict[str, Any]:
         if send and not confirm_send:
             raise UsageError("gmail reply: --confirm-send is required with --send")
@@ -386,6 +394,8 @@ class GmailClient:
             reply_to_message_id=message_id,
             references=references,
             as_draft=not send,
+            cc=cc,
+            bcc=bcc,
         )
         return {**result, "to": to_addr}
 
@@ -456,6 +466,8 @@ class GmailClient:
         body: str | None = None,
         send: bool = False,
         confirm_send: bool = False,
+        cc: list[str] | None = None,
+        bcc: list[str] | None = None,
     ) -> dict[str, Any]:
         if send and not confirm_send:
             raise UsageError("gmail forward: --confirm-send is required with --send")
@@ -470,6 +482,8 @@ class GmailClient:
             subject=fwd_subject,
             body=fwd_body,
             as_draft=not send,
+            cc=cc,
+            bcc=bcc,
         )
 
     def create_label(self, name: str) -> dict[str, Any]:
@@ -561,6 +575,8 @@ class GmailClient:
             "snippet": message.get("snippet", ""),
             "from": headers.get("from", ""),
             "to": headers.get("to", ""),
+            "cc": headers.get("cc", ""),
+            "bcc": headers.get("bcc", ""),
             "subject": headers.get("subject", ""),
             "date": headers.get("date", ""),
             "message_id": headers.get("message-id", ""),
@@ -674,6 +690,8 @@ def format_message_detail(message: dict[str, Any]) -> str:
         f"# {message['subject']}\n",
         f"**From:** {message['from']}",
         f"**To:** {message['to']}",
+        *[f"**{name}:** {message[key]}" for key, name in (("cc", "Cc"), ("bcc", "Bcc"))
+          if message.get(key)],
         f"**Date:** {message['date']}",
         f"**Labels:** {', '.join(message.get('labelIds', []))}",
         "\n---\n",

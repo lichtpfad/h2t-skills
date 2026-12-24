@@ -21,6 +21,13 @@ class Preview:
     to: str                 # as the provider will address it
     text: str               # the final text: the signature already appended
     subject: str = ""
+    cc: str = ""            # gmail only, comma-separated as the provider will address it
+    bcc: str = ""
+
+    @property
+    def recipients(self) -> str:
+        """Everyone the message reaches: the level is taken over all of them (#720)."""
+        return ", ".join(r for r in (self.to, self.cc, self.bcc) if r)
 
     @property
     def sha256(self) -> str:
@@ -42,6 +49,7 @@ def checklist_path(sha256: str) -> Path:
 def render(p: Preview) -> str:
     """The `--preview` output: what goes out, and the checklist the hook will look for."""
     lines = [f"channel: {p.channel} {p.action}", f"to: {p.to}"]
+    lines += [f"{name}: {value}" for name, value in (("cc", p.cc), ("bcc", p.bcc)) if value]
     if p.subject:
         lines.append(f"subject: {p.subject}")
     lines += [f"sha256: {p.sha256}", f"checklist: {checklist_path(p.sha256)}",
@@ -54,7 +62,8 @@ def report(p: Preview, as_json: bool):
     written at once; nothing else is touched."""
     store.mkdir(checks_dir(), place="run")
     if as_json:
-        return {"channel": p.channel, "action": p.action, "to": p.to, "subject": p.subject,
+        return {"channel": p.channel, "action": p.action, "to": p.to, "cc": p.cc, "bcc": p.bcc,
+                "subject": p.subject,
                 "text": p.text, "sha256": p.sha256, "checklist": str(checklist_path(p.sha256))}
     return render(p)
 

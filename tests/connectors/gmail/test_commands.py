@@ -67,8 +67,8 @@ class _FakeClient:
     def get_thread(self, tid): return {"id": tid, "messages": [{"id": "m1", "subject": "S", "from": "f", "to": "t", "date": "d", "labelIds": [], "body": "B"}]}
     def download_attachment(self, message_id, attachment_id, output): return {"message_id": message_id, "attachment_id": attachment_id, "saved_path": output, "size": 5}
     def send_message(self, **k): return {"id": "m1"}
-    def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False): return {"id": "reply1"}
-    def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False): return {"id": "fwd1"}
+    def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False, cc=None, bcc=None): return {"id": "reply1"}
+    def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False, cc=None, bcc=None): return {"id": "fwd1"}
     def create_label(self, name): return {"id": "Label_new", "name": name}
     def delete_label(self, label_id, *, confirm_name): return {"label_id": label_id, "name": confirm_name, "deleted": True}
     def modify_labels(self, message_id, add_labels=None, remove_labels=None): return {"labelIds": add_labels or []}
@@ -306,7 +306,7 @@ def test_reply_dispatch_defaults_to_draft(monkeypatch):
     calls = {}
 
     class _Stub(_FakeClient):
-        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False):
+        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False, cc=None, bcc=None):
             calls["send"] = send
             calls["confirm_send"] = confirm_send
             return {"id": "reply1"}
@@ -324,7 +324,7 @@ def test_reply_output_names_the_resolved_recipient(monkeypatch):
     _patch(monkeypatch)
 
     class _Stub(_FakeClient):
-        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False):
+        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False, cc=None, bcc=None):
             return {"id": "reply1", "to": "partner@x.com"}
 
     import h2t_ops.connectors.gmail.client as client_mod
@@ -349,7 +349,7 @@ def test_reply_send_requires_confirm_send_dispatch(monkeypatch):
     from h2t_ops.core.errors import UsageError as _UE
 
     class _Stub(_FakeClient):
-        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False):
+        def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False, cc=None, bcc=None):
             if send and not confirm_send:
                 raise _UE("gmail reply: --confirm-send is required with --send")
             return {"id": "r1"}
@@ -365,7 +365,7 @@ def test_forward_dispatch_defaults_to_draft(monkeypatch):
     calls = {}
 
     class _Stub(_FakeClient):
-        def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False):
+        def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False, cc=None, bcc=None):
             calls["send"] = send
             return {"id": "fwd1"}
 
@@ -381,7 +381,7 @@ def test_forward_send_requires_confirm_send_dispatch(monkeypatch):
     from h2t_ops.core.errors import UsageError as _UE
 
     class _Stub(_FakeClient):
-        def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False):
+        def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False, cc=None, bcc=None):
             if send and not confirm_send:
                 raise _UE("gmail forward: --confirm-send is required with --send")
             return {"id": "f1"}
@@ -504,11 +504,11 @@ class _Recorder(_FakeClient):
         self.calls.append(("send_message", k["body"]))
         return {"id": "m1"}
 
-    def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False):
+    def reply_to_thread(self, thread_id, *, body, body_file=None, send=False, confirm_send=False, cc=None, bcc=None):
         self.calls.append(("reply_to_thread", body))
         return {"id": "r1", "to": "x@y"}
 
-    def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False):
+    def forward_message(self, message_id, *, to, body=None, send=False, confirm_send=False, cc=None, bcc=None):
         self.calls.append(("forward_message", body))
         return {"id": "f1"}
 
