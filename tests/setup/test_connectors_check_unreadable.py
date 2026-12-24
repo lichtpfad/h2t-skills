@@ -25,7 +25,7 @@ def test_a_non_utf8_secrets_file_leaves_the_table_and_names_the_file(tmp_path, m
     rows = {row["connector"]: row for row in result["connectors"]}
     assert {"gmail", "telegram", "notion", "meetgeek", "research"} <= set(rows)
     assert rows["notion"]["status"] == "error"
-    assert str(bad) in json.dumps(rows["notion"]["checks"])
+    assert str(bad) in rows["notion"]["checks"]["token"]
     assert "broken" not in json.dumps(result)
 
 
