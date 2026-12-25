@@ -70,6 +70,7 @@ def unpushed(where: str) -> tuple[str, str, list[tuple[str, str, int]]] | None:
     url = _git(where, "remote", "get-url", "origin") if top else None
     if not top or not url:
         return None
+    top = str(Path(top))    # git answers C:/x on Windows; the owner's spelling is C:\x
     refs = _git(top, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")
     rows = []
     for ref in (refs or "").splitlines():
