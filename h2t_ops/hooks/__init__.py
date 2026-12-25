@@ -59,6 +59,7 @@ HANDLERS: dict[str, Callable[[dict], Reply] | Command] = {
     "session-pulse": _lazy("session_pulse"),
     "outward-door": _lazy("outward_door"),
     "commit-guard": _lazy("commit_guard"),
+    "push-reminder": _lazy("push_reminder"),
     "layout-precommit": Command("layout_precommit"),
     "bulk-precommit": Command("bulk_precommit"),
     "secrets-precommit": Command("secrets_precommit"),

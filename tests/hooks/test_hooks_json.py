@@ -43,6 +43,8 @@ TIMEOUTS = {
     # Transcript reads, local; both Stop guards measured p95 122 ms together.
     "grade-guard": 10,
     "plain-guard": 10,
+    # The transcript, then a few git reads per repository the session committed in.
+    "push-reminder": 10,
     # `gh pr view` inside has its own 30 s timeout, then the plan edits: 30 + margin.
     "plan-closer": 45,
     # Regex over the command, no I/O beyond the reply.
