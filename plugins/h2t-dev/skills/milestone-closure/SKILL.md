@@ -49,7 +49,7 @@ already explicit.
 ### Step 2: Dry-run closure report
 
 ```bash
-h2t-milestone-closure --repo-root "$(pwd)" --milestone "{milestone}" --json
+h2t-milestone-closure --repo-root . --milestone "{milestone}" --json
 ```
 
 Read the JSON:
@@ -63,8 +63,8 @@ Read the JSON:
 Run docs cleanup manually through unified docs-lint:
 
 ```bash
-h2t-docs-lint plan --root "$(pwd)" --json
-h2t-docs-lint fix-index --root "$(pwd)"
+h2t-docs-lint plan --root . --json
+h2t-docs-lint fix-index --root .
 ```
 
 `fix-index` without `--apply` is dry-run. Ask before using `--apply`.
@@ -77,7 +77,7 @@ Do not archive, move, delete, or rename files without explicit user approval.
 Ask the user to confirm the exact milestone title.
 
 ```bash
-h2t-milestone-closure --repo-root "$(pwd)" --milestone "{milestone}" --close --confirm-title "{exact title}" --json
+h2t-milestone-closure --repo-root . --milestone "{milestone}" --close --confirm-title "{exact title}" --json
 ```
 
 If `status == "partial"`: the GitHub API PATCH failed — show `close_result.stderr` from the report and stop. Do not treat partial as success.

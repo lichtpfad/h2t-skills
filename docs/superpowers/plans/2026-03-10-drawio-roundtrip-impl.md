@@ -1,3 +1,11 @@
+---
+title: "draw.io Round-Trip Preservation Implementation Plan"
+status: "draft"
+date: "2026-03-10"
+milestone: ""
+issue: "none"
+reason: "predates the issue field; the round-trip it describes shipped in h2t-drawio generate (--reset); moved out of the drawio skill folder (#623)"
+---
 # draw.io Round-Trip Preservation Implementation Plan
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.

@@ -238,10 +238,13 @@ for milestone in {milestones}; do
 done
 ```
 
-Labels are applied by a separate skill — canonical labels live in
-`~/.h2t/config/labels.json` and are synced by `/h2t-dev:docs-sync-labels`. Tell the user:
+Canonical labels ship with the package. Show what would change, then apply after the user
+agrees:
 
-"Запусти `/h2t-dev:docs-sync-labels` в новом репо для применения канонических labels."
+```bash
+h2t-docs-sync-labels {github_slug}
+h2t-docs-sync-labels --apply {github_slug}
+```
 
 ---
 

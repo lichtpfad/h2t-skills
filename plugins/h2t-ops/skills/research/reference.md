@@ -12,11 +12,11 @@ Current invocation is the CLI: `h2t-ops research <subcommand>` (backed by
 | `POST /search` | Semantic / keyword / deep search (10-mode ladder) | `research search` |
 | `POST /contents` | Fetch clean text (JS-rendered, PDFs auto-handled) | `research crawl` |
 | `POST /findSimilar` | Pages similar to a URL | `research similar` |
-| `POST /research/v1` → poll `GET /research/v1/{id}` | Async multi-hop research | `research research` / `research-get` |
+| `POST /agent/runs` → poll `GET /agent/runs/{id}` | Async multi-hop research (`--model` tier maps to Agent `effort`; the Research API `/research/v1` is retired, HTTP 410) | `research research` / `research-get` |
 | `POST /agent/runs` → poll `GET /agent/runs/{id}` | Premium data-source fusion (LeadGen) | `research agent` |
 
-Base URL: `https://api.exa.ai`.
-Auth: `x-api-key: $EXA_API_KEY` header.
+The CLI sends these requests and reads `EXA_API_KEY`. Run the subcommand; do not call an
+endpoint directly.
 
 ## Search Types (6-level ladder)
 
