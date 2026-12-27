@@ -32,17 +32,12 @@ def _messages(report: dict, level: str) -> str:
     return "\n".join(r["message"] for r in report["results"] if r["level"] == level)
 
 
-# The rules are ported as the skill wrote them, and four shipped profiles do not meet them:
-# they name the text color `--color-text` (base/deck.css reads it as an alias of
-# `--color-fg`), and h2t-graphs names its fonts `--font-sans` / `--font-mono`. Whether the
-# rule or the profiles change is the owner's decision; this pins today's result so either
-# change shows up here.
+# Four shipped profiles name the text color `--color-text`; base/deck.css reads it as an
+# alias of `--color-fg`, and the owner chose to accept both names (2026-12-28). h2t-graphs
+# still names its fonts `--font-sans` / `--font-mono`: this pins today's result, so a
+# change to the rule or to the profile shows up here.
 SHIPPED_FAILS = {
-    "h2t-editorial": ["palettes/default.css does not define --color-fg"],
-    "h2t-graphs": ["defines none of --font-display, --font-body, --font",
-                   "palettes/default.css does not define --color-fg"],
-    "h2t-mono": ["palettes/default.css does not define --color-fg"],
-    "h2t-terminal": ["palettes/default.css does not define --color-fg"],
+    "h2t-graphs": ["defines none of --font-display, --font-body, --font"],
 }
 
 
@@ -121,6 +116,21 @@ def test_default_palette_without_accent_fails(profile):
     report = profilecheck.validate(profile)
     assert not report["ok"]
     assert "--color-accent" in _messages(report, "fail")
+
+
+@pytest.mark.parametrize("text", ["--color-fg", "--color-text"])
+def test_either_name_of_the_text_color_passes(profile, text):
+    (profile / "palettes" / "default.css").write_text(
+        f":root {{ --color-bg: #fff; {text}: #000; --color-accent: #00f; }}\n", encoding="utf-8")
+    assert profilecheck.validate(profile)["ok"]
+
+
+def test_no_text_color_names_both_names(profile):
+    (profile / "palettes" / "default.css").write_text(
+        ":root { --color-bg: #fff; --color-accent: #00f; }\n", encoding="utf-8")
+    report = profilecheck.validate(profile)
+    assert not report["ok"]
+    assert "--color-fg or --color-text" in _messages(report, "fail")
 
 
 def test_a_palette_with_another_set_of_colors_warns(profile):

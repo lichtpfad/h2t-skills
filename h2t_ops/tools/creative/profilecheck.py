@@ -16,7 +16,10 @@ from pathlib import Path
 SECTIONS = ("## Brand Intent", "## Color Tokens", "## Typography", "## Restrictions")
 PALETTES_SECTION = "## Available Palettes"
 FONT_VARS = ("--font-display", "--font-body", "--font")
-BASE_COLORS = ("--color-bg", "--color-fg", "--color-accent")
+# Each base color with the names a profile may give it. base/deck.css reads the text color as
+# `var(--color-text, var(--color-fg))`, so both names draw (owner, 2026-12-28).
+BASE_COLORS = (("--color-bg",), ("--color-fg", "--color-text"), ("--color-accent",))
+_BASE_NAMES = ", ".join(" or ".join(names) for names in BASE_COLORS)
 COMPONENTS = ("nav", "hero", "section", "cta", "footer")
 FX_EXPORTS = ("export function init(", "export function destroy(")
 
@@ -78,11 +81,11 @@ def validate(profile_dir: Path) -> dict:
             add("palettes", "fail", "palettes/default.css is missing")
         else:
             default = _colors(_read(default_path))
-            missing = [c for c in BASE_COLORS if c not in default]
+            missing = [" or ".join(n) for n in BASE_COLORS if not set(n) & default]
             if missing:
                 add("palettes", "fail", "palettes/default.css does not define " + ", ".join(missing))
             else:
-                add("palettes", "pass", "palettes/default.css defines " + ", ".join(BASE_COLORS))
+                add("palettes", "pass", "palettes/default.css defines " + _BASE_NAMES)
             for other in palette_files:
                 if other.name == "default.css":
                     continue
@@ -93,11 +96,11 @@ def validate(profile_dir: Path) -> dict:
                         f"palettes/{other.name} differs from default.css: " + ", ".join(diff))
     else:
         add("palettes", "info", "Legacy profile (no palettes/ dir): colors expected in tokens.css")
-        missing = [c for c in BASE_COLORS if c not in tokens]
+        missing = [" or ".join(n) for n in BASE_COLORS if not set(n) & tokens]
         if missing:
             add("palettes", "fail", "tokens.css does not define " + ", ".join(missing))
         else:
-            add("palettes", "pass", "tokens.css defines " + ", ".join(BASE_COLORS))
+            add("palettes", "pass", "tokens.css defines " + _BASE_NAMES)
 
     # 4. components
     for name in COMPONENTS:
