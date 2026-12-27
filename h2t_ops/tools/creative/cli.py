@@ -3,9 +3,11 @@
 `root` prints the shipped resources (`profiles/`, `base/`, `shared/`). `profiles-dir` prints
 where profiles the user creates live: `~/.h2t/data/creative/profiles/`, outside every
 install, so an update cannot wipe them — the plugin bin this replaces answered with its own
-directory, and style-create wrote new profiles into the plugin cache. `assemble` looks a
-profile up there first, then in the 3.x directory `~/.h2t/creative/profiles/` (read only,
-until the migration moves it), then among the shipped ones. `verify` checks a built deck
+directory, and style-create wrote new profiles into the plugin cache. A profile is looked up
+there first, then in the 3.x directory `~/.h2t/creative/profiles/` (read only, until the
+migration moves it), then among the shipped ones: `find_profile`, the one resolver behind
+`assemble`, `profiles` (every name with its path and source), `profile-dir <name>` and
+`validate <name>` (the completeness checks of `h2t_ops.tools.creative.profilecheck`). `verify` checks a built deck
 against the approved text its markdown names (`h2t_ops.tools.creative.fidelity`). `recipe` turns
 that deck markdown into the recipe `assemble` reads (`h2t_ops.tools.creative.deckmd`). `check`
 opens a built deck in Chrome and checks what was drawn: fonts, consistency between slides,
@@ -21,7 +23,8 @@ from pathlib import Path
 from h2t_ops.core import paths, store
 from h2t_ops.resources import resource_dir
 
-USAGE = "usage: h2t-creative {root,profiles-dir,assemble,recipe,verify,check} [args]"
+USAGE = ("usage: h2t-creative {root,profiles-dir,profiles,profile-dir,validate,assemble,recipe,verify,check}"
+         " [args]")
 
 
 def user_profiles_dir() -> Path:
@@ -29,12 +32,98 @@ def user_profiles_dir() -> Path:
     return paths.data_dir() / "creative" / "profiles"
 
 
-def _profiles_dir_with(name: str) -> Path | None:
-    """The user directory that holds this profile: 4.0's, else the 3.x one (4.0.x fallback)."""
-    for d in (user_profiles_dir(), paths.legacy("creative")):
+def profile_sources() -> list[tuple[str, Path]]:
+    """Where profiles are looked up, in order: 4.0's user directory, the 3.x one (4.0.x
+    fallback), the shipped ones. A name in an earlier directory shadows a later one."""
+    return [("user", user_profiles_dir()), ("3.x", paths.legacy("creative")),
+            ("shipped", resource_dir("creative") / "profiles")]
+
+
+def find_profile(name: str) -> tuple[Path, str] | None:
+    """(directory, source) of the profile with this name, or None. A name is one path part."""
+    if not name or name in {".", ".."} or Path(name).name != name:
+        return None
+    for source, d in profile_sources():
         if (d / name).is_dir():
-            return d
+            return d / name, source
     return None
+
+
+def list_profiles() -> list[dict]:
+    """Every profile name once, with the directory find_profile resolves it to."""
+    seen: set[str] = set()
+    for _, d in profile_sources():
+        if d.is_dir():
+            seen.update(p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith("."))
+    out = []
+    for name in sorted(seen):
+        found = find_profile(name)
+        if found:
+            out.append({"name": name, "path": str(found[0]), "source": found[1]})
+    return out
+
+
+def profiles(args: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="h2t-creative profiles",
+                                 description="List every profile with its directory and source "
+                                             "(user, 3.x, shipped), as assemble resolves it.")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(args)
+    found = list_profiles()
+    if a.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+        return 0
+    for p in found:
+        print(f'{p["name"]}\t{p["source"]}\t{p["path"]}')
+    return 0
+
+
+def _resolve_or_report(name: str) -> Path | None:
+    found = find_profile(name)
+    if found is None:
+        print(f"ERROR: profile '{name}' not found; `h2t-creative profiles` lists them", file=sys.stderr)
+        return None
+    return found[0]
+
+
+def profile_dir(args: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="h2t-creative profile-dir",
+                                 description="Print the directory of one profile, as assemble resolves it. "
+                                             "Exit 5 when there is no such profile.")
+    ap.add_argument("name")
+    a = ap.parse_args(args)
+    found = _resolve_or_report(a.name)
+    if found is None:
+        return 5
+    print(found)
+    return 0
+
+
+def validate(args: list[str]) -> int:
+    from h2t_ops.tools.creative import profilecheck
+
+    ap = argparse.ArgumentParser(prog="h2t-creative validate",
+                                 description="Check a profile for completeness: DESIGN.md sections, tokens.css, "
+                                             "palettes, the five components, the fx/ contract. "
+                                             "Exit 1 on a fail result, 5 when there is no such profile.")
+    ap.add_argument("name")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(args)
+    found = _resolve_or_report(a.name)
+    if found is None:
+        return 5
+    report = profilecheck.validate(found)
+    if a.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report["ok"] else 1
+    marks = {"pass": "PASS", "fail": "FAIL", "warn": "WARN", "info": "INFO"}
+    for r in report["results"]:
+        print(f'{marks[r["level"]]} {r["check"]}: {r["message"]}')
+    if report["ok"]:
+        print(f"Profile '{a.name}' is valid ({found}).")
+    else:
+        print(f"FAIL: profile '{a.name}' is incomplete ({found}).")
+    return 0 if report["ok"] else 1
 
 
 def _profile_name(args: list[str]) -> str | None:
@@ -174,15 +263,21 @@ def main(argv: list[str] | None = None) -> int:
     if command == "profiles-dir":
         print(user_profiles_dir())
         return 0
+    if command == "profiles":
+        return profiles(args[1:])
+    if command == "profile-dir":
+        return profile_dir(args[1:])
+    if command == "validate":
+        return validate(args[1:])
     if command == "assemble":
         from h2t_ops.tools.creative import assembler
 
         name = _profile_name(args[1:])
-        found = _profiles_dir_with(name) if name else None
+        found = find_profile(name) if name else None
         if found is not None:
             # The assembler copy reads PROFILES_DIR once per run; base/ and shared/ stay
             # the shipped ones. A user profile shadows a shipped one of the same name.
-            assembler.PROFILES_DIR = found
+            assembler.PROFILES_DIR = found[0].parent
         # assembler.main parses sys.argv itself, exactly as the plugin script runs it.
         sys.argv = ["h2t-creative assemble", *args[1:]]
         assembler.main()
