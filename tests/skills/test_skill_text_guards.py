@@ -102,6 +102,9 @@ def test_pre_merge_check_scans_secrets_with_gitleaks():
     assert "command -v gitleaks" in text
     assert "secrets not checked: gitleaks missing" in text
     assert "gitleaks git" in text
+    # Against origin's branch: a clone of only the feature branch has no local main, and
+    # `main..HEAD` then scans 0 bytes and prints "no leaks found" (measured 2026-12-28).
+    assert 'origin/$BASE..HEAD' in text and 'git fetch -q origin "$BASE"' in text
 
 
 def test_pre_merge_check_never_claims_a_clean_scan_by_grep():

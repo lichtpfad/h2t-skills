@@ -73,7 +73,8 @@ not the working tree. The base branch comes from GitHub, not from a name in this
 ```bash
 if command -v gitleaks >/dev/null 2>&1; then
   BASE="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
-  gitleaks git --log-opts="$BASE..HEAD" --redact --no-banner .
+  git fetch -q origin "$BASE"
+  gitleaks git --log-opts="origin/$BASE..HEAD" --redact --no-banner .
 else
   echo "secrets not checked: gitleaks missing"
 fi
