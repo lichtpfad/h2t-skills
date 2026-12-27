@@ -12,6 +12,10 @@ each such repository with an `origin` it counts, per local branch, the commits n
 branch holds (`git rev-list --count <branch> --not --remotes`). If there are any, the stop is
 blocked once with the list: the agent pushes or tells the owner why the commits stay.
 
+Only a branch whose tip was committed at or after the session's first `git commit` in that
+repository counts. A squash-merged branch whose remote was deleted holds commits no remote
+has, and is long done: on this checkout 19 such branches came up on the first live run.
+
 The same state (repository, branch, tip) is reminded once per session, written to
 run/push-reminder/<session>.jsonl, and `stop_hook_active` passes: a blocking Stop hook must
 not loop (grade-guard). Opt-in like every guard: `guards: [push]` in user.yaml.
@@ -24,6 +28,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from h2t_ops.hooks.commit_guard import _git, _slug, commit_dirs
@@ -38,13 +43,27 @@ def state_path(session_id: str) -> Path:
     return paths.run_dir() / "push-reminder" / f"{session_id}.jsonl"
 
 
-def session_commit_dirs(transcript_path: str) -> list[str]:
-    """The directory of every `git commit` the session ran through Bash, oldest first."""
+# A commit lands a moment after the transcript entry that asked for it; the margin covers
+# a committer clock behind the transcript's.
+_MARGIN = 60
+
+
+def _epoch(stamp: object) -> float:
+    """Seconds of an ISO transcript timestamp; 0 (every branch counts) when there is none."""
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def session_commit_dirs(transcript_path: str) -> list[tuple[str, float]]:
+    """(directory, when it was asked) of every `git commit` the session ran through Bash,
+    oldest first."""
     try:
         raw = Path(transcript_path).read_bytes()
     except OSError:
         return []
-    out: list[str] = []
+    out: list[tuple[str, float]] = []
     for line in raw.splitlines():
         if b"commit" not in line or b'"tool_use"' not in line:   # most lines: no parse
             continue
@@ -54,27 +73,31 @@ def session_commit_dirs(transcript_path: str) -> list[str]:
             continue
         if entry.get("type") != "assistant":
             continue
-        cwd = str(entry.get("cwd") or "")
+        cwd, when = str(entry.get("cwd") or ""), _epoch(entry.get("timestamp"))
         for block in (entry.get("message") or {}).get("content") or []:
             if (isinstance(block, dict) and block.get("type") == "tool_use"
                     and block.get("name") == "Bash"):
                 command = str((block.get("input") or {}).get("command") or "")
-                out.extend(commit_dirs(command, cwd))
+                out.extend((d, when) for d in commit_dirs(command, cwd))
     return out
 
 
-def unpushed(where: str) -> tuple[str, str, list[tuple[str, str, int]]] | None:
-    """(top level, owner/name, [(branch, tip, commits no remote holds)]), or None when the
-    directory is no repository with an origin."""
+def unpushed(where: str, since: float = 0.0) -> tuple[str, str, list[tuple[str, str, int]]] | None:
+    """(top level, owner/name, [(branch, tip, commits no remote holds)]) over the branches
+    whose tip was committed at `since` or later, or None when the directory is no repository
+    with an origin."""
     top = _git(where, "rev-parse", "--show-toplevel")
     url = _git(where, "remote", "get-url", "origin") if top else None
     if not top or not url:
         return None
     top = str(Path(top))    # git answers C:/x on Windows; the owner's spelling is C:\x
-    refs = _git(top, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")
+    refs = _git(top, "for-each-ref",
+                "--format=%(committerdate:unix) %(objectname) %(refname:short)", "refs/heads")
     rows = []
     for ref in (refs or "").splitlines():
-        branch, _, tip = ref.rpartition(" ")
+        date, tip, branch = (ref.split(" ", 2) + ["", ""])[:3]
+        if not date.isdigit() or int(date) < since - _MARGIN:
+            continue
         count = _git(top, "rev-list", "--count", f"refs/heads/{branch}", "--not", "--remotes")
         if count and count.isdigit() and int(count) > 0:
             rows.append((branch, tip, int(count)))
@@ -108,8 +131,9 @@ def handle(event: dict) -> Reply:
         return Reply()
     seen, lines, keys = _reminded(session_id), [], []
     tops: set[str] = set()
-    for where in session_commit_dirs(str(event.get("transcript_path") or "")):
-        found = unpushed(where)
+    # Oldest first: a repository's first entry carries its earliest commit of the session.
+    for where, when in session_commit_dirs(str(event.get("transcript_path") or "")):
+        found = unpushed(where, when)
         if found is None or found[0] in tops:
             continue
         top, slug, rows = found

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -11,9 +13,10 @@ from h2t_ops.hooks import push_reminder
 from h2t_ops.hooks.emit import Reply
 
 
-def git(repo, *args):
+def git(repo, *args, env=None):
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@x",
-                    *args], check=True, capture_output=True)
+                    *args], check=True, capture_output=True,
+                   env={**os.environ, **env} if env else None)
 
 
 @pytest.fixture
@@ -29,10 +32,12 @@ def repo(tmp_path):
 
 
 def transcript(tmp_path, *commands, cwd):
-    """A session transcript whose assistant ran each command through Bash in cwd."""
+    """A session transcript whose assistant ran each command through Bash in cwd, a few
+    seconds ago."""
     f = tmp_path / "session.jsonl"
+    stamp = (datetime.now(UTC) - timedelta(seconds=5)).isoformat().replace("+00:00", "Z")
     rows = [{"type": "user", "cwd": str(cwd), "message": {"content": "commit it"}}]
-    rows += [{"type": "assistant", "cwd": str(cwd), "message": {"content": [
+    rows += [{"type": "assistant", "cwd": str(cwd), "timestamp": stamp, "message": {"content": [
         {"type": "tool_use", "name": "Bash", "input": {"command": c}}]}} for c in commands]
     f.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     return str(f)
@@ -79,6 +84,20 @@ def test_a_branch_never_pushed_counts(repo, tmp_path, enable_guards):
     path = committed(repo, tmp_path)
     reply = push_reminder.handle(stop(path))
     assert reply.block is True and "ветка feat/x: 1" in reply.text and "ветка main" not in reply.text
+
+
+def test_a_branch_left_before_the_session_is_not_counted(repo, tmp_path, enable_guards):
+    """A squash-merged branch whose remote was deleted: its commits are on no remote, and
+    the work is long in main. 19 of them came up on the first live run."""
+    enable_guards("push")
+    git(repo, "switch", "-q", "-c", "old/merged")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "old",
+        env={"GIT_COMMITTER_DATE": "2026-05-01T12:00:00Z"})
+    git(repo, "switch", "-q", "main")
+    path = committed(repo, tmp_path)
+    reply = push_reminder.handle(stop(path))
+    assert reply.block is True and "ветка main: 1" in reply.text
+    assert "old/merged" not in reply.text
 
 
 def test_git_dash_c_from_elsewhere_is_followed(repo, tmp_path, enable_guards):
