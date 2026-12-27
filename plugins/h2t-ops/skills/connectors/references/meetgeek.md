@@ -79,8 +79,10 @@ by link, submits that link to MeetGeek, and records the result in its upload jou
    ```
    The `public` list of this read holds every journalled upload that is still public. It
    must be empty, except for uploads younger than 24 hours. Show any other id to the user:
-   that file is still public. In the revoke run, an id in `skipped_recent` was younger
-   than 24 hours, and an id in `errors` was not revoked.
+   that file is still public. The read's own `errors` list must be empty too: an id there
+   is a file whose sharing could not be read, so it is not in `public` and still not
+   verified as closed. Report it as "not verified", never as closed. In the revoke run, an
+   id in `skipped_recent` was younger than 24 hours, and an id in `errors` was not revoked.
 
 Do not build the Drive link and submit it by hand: the command picks the download URL
 MeetGeek can fetch, and the journal is what `drive-audit` reads.

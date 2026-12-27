@@ -159,6 +159,8 @@ def test_meetgeek_upload_has_a_required_revoke_step_with_a_check():
     assert "h2t-ops meetgeek drive-audit --revoke --min-age-hours 24 --json" in flow
     assert "h2t-ops meetgeek drive-audit --json" in flow, "no read-back after the revoke"
     assert "`public`" in flow
+    # An id in the read-back's `errors` is absent from `public` without being closed (Codex round 2).
+    assert "not verified" in flow and "own `errors` list must be empty" in flow
 
 
 def test_pre_merge_check_never_claims_a_clean_scan_by_grep():
