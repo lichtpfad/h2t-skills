@@ -258,7 +258,7 @@ AUTHOR_DEBT: dict[str, tuple[dict[str, int], str]] = {
     "plugins/h2t-core/skills/autonomous-run/SKILL.md":
         ({"lichtpfad": 1}, "upstream"),
     "plugins/h2t-core/skills/dev-overview/SKILL.md":
-        ({"h2t-ai": 1, "hou2touch": 1, "lichtpfad": 2}, "#612"),
+        ({"lichtpfad": 1}, "upstream"),
     "plugins/h2t-core/skills/handoff/SKILL.md":
         ({"lichtpfad": 1}, "upstream"),
     "plugins/h2t-core/skills/init-project/SKILL.md":
