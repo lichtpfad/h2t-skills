@@ -225,12 +225,14 @@ def build(*, gh: Callable | None = None, today: date | None = None,
     rows = []
     for entry, got in zip(repos, fetched, strict=True):
         entry = dict(entry)
-        if "session_at" in entry:
-            day = _day(entry.pop("session_at"))
-        elif entry["project"] not in _PLACEHOLDER_PROJECTS:
+        own = entry.pop("session_at", None)
+        # A registered project is dated by its newest session in any of its repositories; a
+        # placeholder id ("unregistered") is shared by unrelated repositories, so those are
+        # dated by their own newest session (sessions tier) or not at all.
+        if entry["project"] not in _PLACEHOLDER_PROJECTS:
             day = _day(last.get(entry["project"]))
         else:
-            day = None
+            day = _day(own)
         days = (today - day).days if day else None
         row = {**entry, **got, "last_session": day.isoformat() if day else None,
                "days_since_session": days, "activity": activity(days)}

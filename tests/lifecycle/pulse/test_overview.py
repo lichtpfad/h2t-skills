@@ -256,5 +256,27 @@ def test_unregistered_repos_each_take_their_own_last_session(tmp_path):
     assert all("session_at" not in r for r in out["repos"])
 
 
+def test_a_registered_project_keeps_the_project_wide_last_session(tmp_path):
+    """Two repositories of one registered project: activity is the project's newest session,
+    as for the domains tier; only placeholder ids are dated per repository (Codex round 2)."""
+    for name, day in (("app", "2026-12-20"), ("lib", "2026-10-21")):
+        repo = tmp_path / name
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
+                        f"https://github.com/acme/{name}.git"], check=True)
+        f = record.upsert(f"s-{name}", {"tool": "claude", "origin": "live", "user_msgs": 1,
+                                        "project": "widget", "domain": "work", "repo": str(repo),
+                                        "started_at": f"{day}T10:00:00Z"})
+        lines = [f"updated_at: {day}T10:00:00Z" if ln.startswith("updated_at:") else ln
+                 for ln in f.read_text(encoding="utf-8").splitlines()]
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        os.replace(tmp, f)
+    gh = FakeGh({"acme/app": _repo_data(0, []), "acme/lib": _repo_data(0, [])})
+    out = overview.build(gh=gh, today=TODAY)
+    got = {r["repo"]: (r["last_session"], r["activity"]) for r in out["repos"]}
+    assert got == {"acme/app": ("2026-12-20", "active"), "acme/lib": ("2026-12-20", "active")}
+
+
 def test_milestones_query_asks_for_the_graphql_maximum():
     assert "milestones(states: OPEN, first: 100)" in overview._QUERY
