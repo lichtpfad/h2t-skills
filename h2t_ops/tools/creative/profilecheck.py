@@ -24,14 +24,12 @@ COMPONENTS = ("nav", "hero", "section", "cta", "footer")
 FX_EXPORTS = ("export function init(", "export function destroy(")
 
 _DEFINED = re.compile(r"(--[\w-]+)\s*:")
-
-
-def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.is_file() else ""
+_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 
 
 def _defined(css: str) -> set[str]:
-    return set(_DEFINED.findall(css))
+    """Custom properties declared in the CSS; a commented-out declaration does not count."""
+    return set(_DEFINED.findall(_COMMENT.sub("", css)))
 
 
 def _colors(css: str) -> set[str]:
@@ -43,6 +41,22 @@ def validate(profile_dir: Path) -> dict:
 
     def add(check: str, level: str, message: str) -> None:
         results.append({"check": check, "level": level, "message": message})
+
+    unreadable: set[Path] = set()
+
+    def _read(path: Path) -> str:
+        """The file's text, "" when absent. A file that cannot be read is a fail result
+        naming it, once, and reads as empty, so the report is still printed."""
+        if not path.is_file():
+            return ""
+        try:
+            return path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError) as e:
+            if path not in unreadable:
+                unreadable.add(path)
+                why = "not UTF-8" if isinstance(e, UnicodeDecodeError) else str(e)
+                add("read", "fail", f"{path.relative_to(profile_dir).as_posix()}: {why}")
+            return ""
 
     palettes = profile_dir / "palettes"
     palette_files = sorted(palettes.glob("*.css")) if palettes.is_dir() else []

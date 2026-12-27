@@ -222,3 +222,32 @@ def test_validate_resolves_the_name_like_assemble_and_exits_by_result(home, caps
 def test_validate_of_an_unknown_profile_exits_not_found(home, capsys):
     assert cli.main(["validate", "nope", "--json"]) == 5
     assert "nope" in capsys.readouterr().err
+
+
+# Unreadable files and comments (codex review of #765)
+
+
+def test_a_non_utf8_file_is_a_fail_result_not_a_crash(profile):
+    (profile / "DESIGN.md").write_bytes("# Caf\xe9\n## Brand Intent\n".encode("cp1252"))
+    report = profilecheck.validate(profile)
+    assert not report["ok"]
+    assert "DESIGN.md: not UTF-8" in _messages(report, "fail")
+
+
+def test_the_cli_still_prints_a_report_for_a_non_utf8_file(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    old = home / ".h2t" / "creative" / "profiles" / "latin"
+    shutil.copytree(SHIPPED / "h2t-default", old)
+    (old / "tokens.css").write_bytes(":root { --font: 'Caf\xe9'; }\n".encode("cp1252"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    assert cli.main(["validate", "latin", "--json"]) == 1
+    assert "tokens.css: not UTF-8" in capsys.readouterr().out
+
+
+def test_a_commented_out_declaration_does_not_count(profile):
+    (profile / "palettes" / "default.css").write_text(
+        ":root { --color-bg: #fff; --color-fg: #000; /* --color-accent: red; */ }\n", encoding="utf-8")
+    report = profilecheck.validate(profile)
+    assert not report["ok"]
+    assert "--color-accent" in _messages(report, "fail")
