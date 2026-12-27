@@ -57,7 +57,7 @@ h2t-ops sessions overview --json
 | `repos[].last_session`, `days_since_session`, `activity` | newest session record of the project on any machine, and its class: `active` 3 days or less, `slow` 4 to 14, `stalled` older or never |
 | `repos[].label`, `listed_as` | project label, and `github_repos` when the repository came from that list |
 | `repos[].error` | why gh could not read this repository; the other fields are `null` then |
-| `summary` | `open_issues`, `repos`, `errors`, `most_progress` (`repo`, `percent`) |
+| `summary` | `open_issues`, `repos`, `errors`, `most_progress` (`repo`, `percent`), `discovery_error` (why gh could not list the account's repositories, when no other source named any; `null` otherwise) |
 
 Without `--json` the command prints the same dashboard as a table, grouped by class, with
 a ten-cell progress bar per milestone. Show that table to the user when no further
@@ -74,6 +74,8 @@ summary. Your judgement goes on top of the command's numbers:
 - A repository without an open milestone shows its open issue count instead of a bar.
 - A repository listed as `github_repos` shows its project label in parentheses.
 - A row with `error` stays in the dashboard with the error text; do not drop it.
+- If `summary.discovery_error` is set, say that first: the dashboard is empty because gh
+  could not list repositories, not because there are none.
 - In the summary, name the repository that needs attention most: a stalled one with many
   open issues, and say how long it has been stalled.
 

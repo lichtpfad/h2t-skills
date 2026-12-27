@@ -33,12 +33,17 @@ CLASSES = ("active", "slow", "stalled")
 _QUERY = """query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
   issues(states: OPEN, first: 3, orderBy: {field: CREATED_AT, direction: DESC}) {
     totalCount nodes { number title } }
-  milestones(states: OPEN, first: 50) { nodes { title
+  milestones(states: OPEN, first: 100) { nodes { title
     openIssues: issues(states: OPEN) { totalCount }
     closedIssues: issues(states: CLOSED) { totalCount } } }
   defaultBranchRef { target { ... on Commit { oid committedDate messageHeadline } } }
-} }"""   # first: 3, the newest open issues the skill shows inline
+} }"""
+# issues first: 3, the newest the skill shows inline. milestones first: 100 is the GraphQL
+# maximum; a repository with more than 100 open milestones is not handled (no paging).
 
+_SLUG = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+# Never a placeholder id: work in one unregistered repo would make every other one look active.
+_PLACEHOLDER_PROJECTS = {"", "unregistered", "unknown"}
 _GITHUB = re.compile(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 
 
@@ -101,10 +106,10 @@ def _from_domains() -> list[dict]:
 
 def _from_sessions(git_remote: Callable[[str], str]) -> list[dict]:
     with query.connect() as conn:
-        rows = conn.execute("SELECT repo, project, domain FROM sessions WHERE COALESCE(repo, '') <> '' "
-                            "ORDER BY updated_at DESC, path").fetchall()
+        rows = conn.execute("SELECT repo, project, domain, updated_at FROM sessions "
+                            "WHERE COALESCE(repo, '') <> '' ORDER BY updated_at DESC, path").fetchall()
     out, seen_paths, seen = [], set(), set()
-    for repo_path, project, domain in rows:
+    for repo_path, project, domain, updated_at in rows:
         if repo_path in seen_paths:
             continue
         seen_paths.add(repo_path)
@@ -112,18 +117,20 @@ def _from_sessions(git_remote: Callable[[str], str]) -> list[dict]:
         if slug and slug not in seen:
             seen.add(slug)
             out.append({"repo": slug, "domain": domain or "", "project": project or "",
-                        "label": project or "", "listed_as": "session"})
+                        "label": project or "", "listed_as": "session",
+                        "session_at": updated_at})      # newest first: this repo's own newest
     return out
 
 
-def _from_gh(gh: Callable) -> list[dict]:
+def _from_gh(gh: Callable) -> tuple[list[dict], str | None]:
+    """(repos, why the listing failed or None)."""
     try:
         listed = gh(["repo", "list", "--no-archived", "--source", "--json", "nameWithOwner",
                      "--limit", "100"])
-    except GhError:
-        return []
+    except GhError as exc:
+        return [], str(exc)
     return [{"repo": r["nameWithOwner"], "domain": "", "project": "", "label": "",
-             "listed_as": "gh"} for r in listed or [] if isinstance(r, dict) and r.get("nameWithOwner")]
+             "listed_as": "gh"} for r in listed or [] if isinstance(r, dict) and r.get("nameWithOwner")], None
 
 
 def _last_sessions() -> dict[str, str]:
@@ -154,7 +161,8 @@ def activity(days: int | None) -> str:
 
 def _github(gh: Callable, slug: str) -> dict:
     owner, _, name = slug.partition("/")
-    got = gh(["api", "graphql", "-f", f"query={_QUERY}", "-F", f"owner={owner}", "-F", f"name={name}"])
+    # -f, not -F: -F reads `@path` as a file to upload and sends digits as a number.
+    got = gh(["api", "graphql", "-f", f"query={_QUERY}", "-f", f"owner={owner}", "-f", f"name={name}"])
     repo = ((got or {}).get("data") or {}).get("repository")
     if not repo:
         errors = (got or {}).get("errors") or []
@@ -176,6 +184,9 @@ def _github(gh: Callable, slug: str) -> dict:
 
 
 def _fetch(gh: Callable, slug: str) -> dict:
+    if not _SLUG.fullmatch(slug):
+        return {"milestone": None, "open_issues": None, "top_issues": [], "last_commit": None,
+                "error": f"{slug!r} is not an owner/name slug of letters, digits, _ . -"}
     try:
         return {**_github(gh, slug), "error": None}
     except (GhError, KeyError, TypeError, AttributeError) as exc:
@@ -188,11 +199,12 @@ def _sort_key(row: dict):
     return CLASSES.index(row["activity"]), -(row["open_issues"] or 0), row["repo"]
 
 
-def _summary(rows: list[dict]) -> dict:
+def _summary(rows: list[dict], discovery_error: str | None = None) -> dict:
     with_ms = [r for r in rows if r["milestone"] and r["milestone"]["total"]]
     best = max(with_ms, key=lambda r: r["milestone"]["closed"] / r["milestone"]["total"], default=None)
     return {"open_issues": sum(r["open_issues"] or 0 for r in rows), "repos": len(rows),
             "errors": sum(1 for r in rows if r["error"]),
+            "discovery_error": discovery_error,
             "most_progress": ({"repo": best["repo"],
                                "percent": round(100 * best["milestone"]["closed"] / best["milestone"]["total"])}
                               if best else None)}
@@ -202,17 +214,23 @@ def build(*, gh: Callable | None = None, today: date | None = None,
                    git_remote: Callable[[str], str] = _remote) -> dict:
     gh = gh or run_gh
     today = today or date.today()
-    repos, source = _from_domains(), "domains"
+    repos, source, discovery_error = _from_domains(), "domains", None
     if not repos:
         repos, source = _from_sessions(git_remote), "sessions"
     if not repos:
-        repos, source = _from_gh(gh), "gh"
+        (repos, discovery_error), source = _from_gh(gh), "gh"
     last = _last_sessions()
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = list(pool.map(lambda r: _fetch(gh, r["repo"]), repos))
     rows = []
     for entry, got in zip(repos, fetched, strict=True):
-        day = _day(last.get(entry["project"])) if entry["project"] else None
+        entry = dict(entry)
+        if "session_at" in entry:
+            day = _day(entry.pop("session_at"))
+        elif entry["project"] not in _PLACEHOLDER_PROJECTS:
+            day = _day(last.get(entry["project"]))
+        else:
+            day = None
         days = (today - day).days if day else None
         row = {**entry, **got, "last_session": day.isoformat() if day else None,
                "days_since_session": days, "activity": activity(days)}
@@ -222,7 +240,7 @@ def build(*, gh: Callable | None = None, today: date | None = None,
                 continue
         rows.append(row)
     rows.sort(key=_sort_key)
-    return {"date": today.isoformat(), "source": source, "repos": rows, "summary": _summary(rows)}
+    return {"date": today.isoformat(), "source": source, "repos": rows, "summary": _summary(rows, discovery_error)}
 
 
 
@@ -263,4 +281,6 @@ def render(result: dict) -> str:
         lines.append(f"most progress: {s['most_progress']['repo']} ({s['most_progress']['percent']}%)")
     if s["errors"]:
         lines.append(f"repos gh could not read: {s['errors']}")
+    if s["discovery_error"]:
+        lines.append(f"could not list repositories: {s['discovery_error']}")
     return "\n".join(lines)

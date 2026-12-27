@@ -60,6 +60,8 @@ class FakeGh:
     def __call__(self, args: list[str]):
         self.calls.append(args)
         if args[:2] == ["repo", "list"]:
+            if isinstance(self.repo_list, Exception):
+                raise self.repo_list
             return self.repo_list or []
         owner = next(a.split("=", 1)[1] for a in args if a.startswith("owner="))
         name = next(a.split("=", 1)[1] for a in args if a.startswith("name="))
@@ -194,3 +196,65 @@ def test_cli_json_and_human(monkeypatch, capsys):
     assert "████████░░" in text and "v1 (3/4)" in text      # round(7.5) is 8
     assert "error: HTTP 404" in text
     assert "#100 issue 0" in text
+
+
+def _flag_of(args: list[str], prefix: str) -> str:
+    """The flag right before the `prefix=` argument."""
+    i = next(n for n, a in enumerate(args) if a.startswith(prefix))
+    return args[i - 1]
+
+
+def test_owner_and_name_go_as_raw_strings_and_a_bad_slug_never_reaches_gh():
+    # -F reads `@file` from disk and sends digits as numbers; -f sends the text as is.
+    _domains({"domains": {"dev": {"projects": [
+        {"id": "num", "github": "acme/123"}, {"id": "leak", "github": "acme/@.env"},
+        {"id": "sp", "github": "acme/a b"}]}}})
+    gh = FakeGh({"acme/123": _repo_data(1, [])})
+    out = overview.build(gh=gh, today=TODAY)
+    graphql = [c for c in gh.calls if c[:2] == ["api", "graphql"]]
+    assert len(graphql) == 1
+    assert _flag_of(graphql[0], "owner=") == "-f" and _flag_of(graphql[0], "name=") == "-f"
+    bad = {r["repo"]: r["error"] for r in out["repos"] if r["error"]}
+    assert set(bad) == {"acme/@.env", "acme/a b"}
+    assert all("owner/name" in e for e in bad.values())
+
+
+def test_a_failed_repo_listing_is_reported_not_an_empty_dashboard():
+    gh = FakeGh({}, repo_list=overview.GhError("gh auth login required"))
+    out = overview.build(gh=gh, today=TODAY)
+    assert out["repos"] == []
+    assert out["summary"]["discovery_error"] == "gh auth login required"
+    assert "could not list repositories: gh auth login required" in overview.render(out)
+
+
+def test_ok_listing_has_no_discovery_error():
+    _domains({"domains": {"dev": {"projects": [{"id": "alpha", "github": "acme/alpha"}]}}})
+    out = overview.build(gh=FakeGh({"acme/alpha": _repo_data(0, [])}), today=TODAY)
+    assert out["summary"]["discovery_error"] is None
+
+
+def test_unregistered_repos_each_take_their_own_last_session(tmp_path):
+    """Sessions of repos that map to no project share the id "unregistered": the class must
+    come from each repository's own newest session, not from the shared id."""
+    for name, day in (("today", "2026-12-20"), ("old", "2026-10-21")):
+        repo = tmp_path / name
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
+                        f"https://github.com/acme/{name}.git"], check=True)
+        f = record.upsert(f"s-{name}", {"tool": "claude", "origin": "live", "user_msgs": 1,
+                                        "project": "unregistered", "domain": "", "repo": str(repo),
+                                        "started_at": f"{day}T10:00:00Z"})
+        lines = [f"updated_at: {day}T10:00:00Z" if ln.startswith("updated_at:") else ln
+                 for ln in f.read_text(encoding="utf-8").splitlines()]
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        os.replace(tmp, f)
+    gh = FakeGh({"acme/today": _repo_data(0, []), "acme/old": _repo_data(0, [])})
+    out = overview.build(gh=gh, today=TODAY)
+    got = {r["repo"]: (r["last_session"], r["activity"]) for r in out["repos"]}
+    assert got == {"acme/today": ("2026-12-20", "active"), "acme/old": ("2026-10-21", "stalled")}
+    assert all("session_at" not in r for r in out["repos"])
+
+
+def test_milestones_query_asks_for_the_graphql_maximum():
+    assert "milestones(states: OPEN, first: 100)" in overview._QUERY
