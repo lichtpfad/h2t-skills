@@ -66,13 +66,24 @@ by link, submits that link to MeetGeek, and records the result in its upload jou
    ```bash
    h2t-ops meetgeek transcript MEETING_ID --format md
    ```
+4. **Required: close the public link.** The upload leaves the Drive file readable by anyone
+   with the link, so MeetGeek can fetch it. The batch's own cleanup closes links only on
+   uploads older than 24 hours, so this upload stays public until you close it. Once
+   24 hours have passed since the upload, revoke:
+   ```bash
+   h2t-ops meetgeek drive-audit --revoke --min-age-hours 24 --json
+   ```
+   Then check:
+   ```bash
+   h2t-ops meetgeek drive-audit --json
+   ```
+   The `public` list of this read holds every journalled upload that is still public. It
+   must be empty, except for uploads younger than 24 hours. Show any other id to the user:
+   that file is still public. In the revoke run, an id in `skipped_recent` was younger
+   than 24 hours, and an id in `errors` was not revoked.
 
 Do not build the Drive link and submit it by hand: the command picks the download URL
-MeetGeek can fetch, and the journal is what the retention sweep below reads.
-
-The link of a fresh upload stays public: the sweep closes links only on uploads older than
-24 hours, so MeetGeek can still fetch the file. It is closed by the next `upload` batch
-after that, or by `drive-audit --revoke` (Retention below).
+MeetGeek can fetch, and the journal is what `drive-audit` reads.
 
 **Do NOT** route local recording files to a separate transcription pipeline: meeting recordings go through MeetGeek.
 

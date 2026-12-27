@@ -108,7 +108,57 @@ def test_pre_merge_check_scans_secrets_with_gitleaks():
     assert "gitleaks git" in text
     # Against origin's branch: a clone of only the feature branch has no local main, and
     # `main..HEAD` then scans 0 bytes and prints "no leaks found" (measured 2026-12-28).
-    assert 'origin/$BASE..HEAD' in text and 'git fetch -q origin "$BASE"' in text
+    # The fetch result itself, not a ref that may be stale or absent.
+    assert 'FETCH_HEAD..HEAD' in text and 'git fetch -q origin "$BASE"' in text
+    assert 'origin/$BASE..HEAD' not in text
+
+
+def _secret_scan_block(text: str) -> str:
+    blocks = [b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if "gitleaks git" in b]
+    assert len(blocks) == 1, blocks
+    return blocks[0]
+
+
+def test_pre_merge_check_secret_scan_stops_on_every_failed_precondition():
+    """An empty BASE, a failed fetch, or a gitleaks error never reach a PASS (Codex P1)."""
+    block = _secret_scan_block(_text(PRE_MERGE))
+    assert '[ -z "$BASE" ]' in block or '-n "$BASE"' in block, "BASE emptiness not checked"
+    assert re.search(r'git fetch -q origin "\$BASE"[^\n]*(\|\||then|; then)', block) or \
+        re.search(r'if ! git fetch -q origin "\$BASE"', block), "fetch failure not checked"
+    for reason in ("no default branch", "fetch", "gitleaks exited"):
+        assert re.search(rf"secrets not checked: [^\n]*{reason}", block), reason
+
+
+def test_pre_merge_check_report_has_not_checked_for_the_secret_row():
+    text = _text(PRE_MERGE)
+    assert "NOT CHECKED" in text
+    assert re.search(r"secrets not checked[^\n]*\n?[^\n]*NOT CHECKED|NOT CHECKED[^\n]*never PASS",
+                     text), "the not-checked outcome is not tied to the NOT CHECKED row"
+
+
+# --- Codex P2: scaffold labels, meetgeek public link ---------------------------------
+
+def _step(text: str, title: str) -> str:
+    return text.split(f"## {title}", 1)[1].split("\n## ", 1)[0]
+
+
+def test_scaffold_step7_reports_the_labels_step6_applied():
+    step7 = _step(_text(PLUGINS / "h2t-core" / "skills" / "scaffold-project" / "SKILL.md"),
+                  "Step 7")
+    assert "sync_labels" in step7
+    assert "Show what would change, then apply after the user" not in step7
+    apply_line = [ln for ln in step7.splitlines() if "--apply" in ln]
+    assert apply_line, "no --apply fallback"
+    assert re.search(r"only (if|when)[^\n]*(error|skip)", step7, re.I), \
+        "--apply is not limited to a failed or skipped Step 6"
+
+
+def test_meetgeek_upload_has_a_required_revoke_step_with_a_check():
+    text = _text(CONNECTORS / "meetgeek.md")
+    flow = _step(text, "Local File Upload Flow")
+    assert "h2t-ops meetgeek drive-audit --revoke --min-age-hours 24 --json" in flow
+    assert "h2t-ops meetgeek drive-audit --json" in flow, "no read-back after the revoke"
+    assert "`public`" in flow
 
 
 def test_pre_merge_check_never_claims_a_clean_scan_by_grep():

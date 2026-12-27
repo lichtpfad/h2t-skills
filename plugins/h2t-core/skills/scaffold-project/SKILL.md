@@ -238,11 +238,19 @@ for milestone in {milestones}; do
 done
 ```
 
-Canonical labels ship with the package. Show what would change, then apply after the user
-agrees:
+Canonical labels were already applied in Step 6: `h2t-scaffold-project github` syncs them
+after it creates the repo. Show its `sync_labels` field (`ok`, `error` or `skip`).
+
+To show the current state of the labels, run the dry run (it changes nothing):
 
 ```bash
 h2t-docs-sync-labels {github_slug}
+```
+
+Apply only if Step 6 reported `sync_labels` as `error` or `skip`, or Step 6 was skipped and
+the repo was created by hand. Ask the user first:
+
+```bash
 h2t-docs-sync-labels --apply {github_slug}
 ```
 

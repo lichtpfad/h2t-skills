@@ -68,23 +68,41 @@ Check project `.claude/rules/security.md` if it exists — run through ESSENTIAL
 - [ ] CORS not widened
 
 Scan the branch's commits for secrets with gitleaks. Commit first: the scan reads commits,
-not the working tree. The base branch comes from GitHub, not from a name in this skill.
+not the working tree. The base branch comes from GitHub, and the scan starts from what the
+fetch just returned (`FETCH_HEAD`), not from a local or remote-tracking ref that may be
+stale or absent.
 
 ```bash
-if command -v gitleaks >/dev/null 2>&1; then
-  BASE="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
-  git fetch -q origin "$BASE"
-  gitleaks git --log-opts="origin/$BASE..HEAD" --redact --no-banner .
-else
+if ! command -v gitleaks >/dev/null 2>&1; then
   echo "secrets not checked: gitleaks missing"
+else
+  BASE="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null)"
+  if [ -z "$BASE" ]; then
+    echo "secrets not checked: no default branch from gh repo view"
+  elif ! git fetch -q origin "$BASE"; then
+    echo "secrets not checked: git fetch origin $BASE failed"
+  else
+    gitleaks git --log-opts="FETCH_HEAD..HEAD" --redact --no-banner .
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      echo "secrets: no leaks in FETCH_HEAD..HEAD"
+    elif [ "$rc" -eq 1 ]; then
+      echo "secrets: leaks found"
+    else
+      echo "secrets not checked: gitleaks exited $rc"
+    fi
+  fi
 fi
 ```
 
-- Exit 0 from gitleaks: no leaks in the branch's commits.
-- Exit 1: leaks found. Report the rule, file and commit from its output; never print the
-  secret value itself (`--redact` hides it).
-- gitleaks missing: the Security row says `secrets not checked: gitleaks missing`. That is
-  not a pass; tell the user to install gitleaks and run the step again.
+Read the last line:
+
+- `secrets: no leaks in FETCH_HEAD..HEAD`: the Security row may PASS on secrets.
+- `secrets: leaks found`: FAIL. Report the rule, file and commit from the gitleaks output;
+  never print the secret value itself (`--redact` hides it).
+- `secrets not checked: <reason>`: the Security row is NOT CHECKED, never PASS. Show the
+  reason (gitleaks missing, no default branch, failed fetch, gitleaks error), fix it, and
+  run the step again.
 
 **FAIL if:** critical/high vulnerabilities in audit, or gitleaks reports a leak.
 
