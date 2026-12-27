@@ -28,17 +28,17 @@ h2t-snap must be installed. Check:
 h2t-snap --version
 ```
 
-If not found, take the release binary from `lichtpfad/h2t-snap` and put it in a directory
-on PATH (`BIN_DIR` below). The macOS build is in the latest release, the Windows build in
-v0.1.0:
+If not found, download the binary from the latest release of the public repository
+`lichtpfad/h2t-snap` into a directory on PATH (`BIN_DIR` below). Every release carries both
+builds, so no GitHub login is needed:
 
 ```bash
 # macOS (Apple Silicon)
-gh release download -R lichtpfad/h2t-snap --pattern h2t-snap-macos-arm64 --output "$BIN_DIR/h2t-snap"
+curl -fL -o "$BIN_DIR/h2t-snap" https://github.com/lichtpfad/h2t-snap/releases/latest/download/h2t-snap-macos-arm64
 chmod +x "$BIN_DIR/h2t-snap"
 
-# Windows
-gh release download v0.1.0 -R lichtpfad/h2t-snap --pattern h2t-snap.exe --dir "$BIN_DIR"
+# Windows (Git Bash)
+curl -fL -o "$BIN_DIR/h2t-snap.exe" https://github.com/lichtpfad/h2t-snap/releases/latest/download/h2t-snap.exe
 ```
 
 Building from source with a Swift toolchain is the fallback, described in that repository.

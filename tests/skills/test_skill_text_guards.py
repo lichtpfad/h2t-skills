@@ -80,7 +80,11 @@ def test_setup_reads_uv_from_doctor():
 def test_snap_installs_the_release_binary_first():
     text = _text(PLUGINS / "h2t-core" / "skills" / "snap" / "SKILL.md")
     assert "swift build" not in text
-    assert "gh release download" in text
+    # Both builds from the latest release of the public repo, no login: v0.2.1 is the first
+    # release that carries both (2026-12-27); the Windows one used to sit in v0.1.0 only.
+    for name in ("h2t-snap-macos-arm64", "h2t-snap.exe"):
+        assert f"releases/latest/download/{name}" in text
+    assert "v0.1.0" not in text
 
 
 def test_agent_profile_has_no_catalog_editor():
