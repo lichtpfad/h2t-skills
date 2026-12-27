@@ -26,14 +26,14 @@ Freq: [update frequency per data type]<br/>
 → Page 9: endpoints &amp; metrics table
 ```
 
-**Validated example (CMC):**
+**Example (a weather data API):**
 ```html
-<b>CMC — CoinMarketCap API</b><br/>
-Plan: Hobbyist $35/mo | 110k credits | 30 req/min | 21 endpoints<br/>
-Data: listings, metadata, categories, exchange map<br/>
-Freq: listings real-time; metadata/categories 1d; history 12mo<br/>
-⚠️  OHLCV unavailable on Hobbyist → use CCXT<br/>
-→ Page 9: endpoints &amp; metrics table
+<b>Weather API: forecasts and observations</b><br/>
+Plan: Starter $20/mo | 100k calls/mo | 60 req/min | 12 endpoints<br/>
+Data: hourly forecast, current observations, station list<br/>
+Freq: observations 10 min; forecast 1h; history 30d<br/>
+⚠️  no historical forecasts on Starter → archive them daily<br/>
+→ Page 4: endpoints &amp; metrics table
 ```
 
 ---
@@ -49,14 +49,14 @@ Train:&nbsp; [cadence + window + init method]<br/>
 ⚠️  [key known risk] → [mitigation]
 ```
 
-**Validated example (HMM):**
+**Example (a churn classifier):**
 ```html
-<b>HMM Classifier — Regime Detection</b><br/>
-Algorithm: Gaussian HMM, 4 states (hmmlearn), EM-trained<br/>
-Input:&nbsp; feature_matrix_1d [ADX, MA_slope, Hurst, TAIL, funding_z]<br/>
-Output: regime_label + state_probs[4] → G1 Gate<br/>
-Train:&nbsp; monthly refit, 730d window, rule-based warm-start<br/>
-⚠️  label-swap on refit → centroid-matching required
+<b>Churn Classifier: flags accounts likely to cancel</b><br/>
+Algorithm: gradient boosting (scikit-learn), 200 trees<br/>
+Input:&nbsp; account_features [logins_30d, tickets_90d, plan, tenure]<br/>
+Output: churn_score 0..1 → Retention Campaign<br/>
+Train:&nbsp; weekly refit, 365d window, time-based split<br/>
+⚠️  label leak from cancellation tickets → drop tickets after notice
 ```
 
 ---

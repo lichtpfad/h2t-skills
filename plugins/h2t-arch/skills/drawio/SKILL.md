@@ -39,15 +39,17 @@ Act on the result, in this order:
 
 ## Setup
 
-Everything runs through one command, `h2t-drawio`, with three subcommands: `generate`,
-`export` and `shapes`. Only `generate` needs `drawpyo`, which is the CLI's `drawio` extra:
-`h2t-setup sync --extra drawio` adds it and keeps it on every later sync (from a developer
-checkout, `h2t-setup dev-sync --extra drawio`). Without it, `generate` exits 3 and prints
-the exact command rather than an ImportError; `export` and `shapes` work on a base install.
+Everything runs through one command, `h2t-drawio`, with four subcommands: `generate`,
+`export`, `shapes` and `annotate` (a note beside one node, used by `h2t-arch:diagram-node`).
+Only `generate` needs `drawpyo`, which is the CLI's `drawio` extra: `h2t-setup sync --extra
+drawio` adds it and keeps it on every later sync (from a developer checkout, `h2t-setup
+dev-sync --extra drawio`). Without it, `generate` exits 3 and prints the exact command rather
+than an ImportError; `export`, `shapes` and `annotate` work on a base install.
 
-Export additionally needs the draw.io Desktop CLI at
-`/Applications/draw.io.app/Contents/MacOS/draw.io`, overridable through
-`.drawio-skill.yaml` (`export.drawio_path`).
+Export additionally needs the draw.io Desktop app. `h2t-drawio export` finds it in the
+platform's install places and on PATH; `export.drawio_path` in `.drawio-skill.yaml` (passed
+with `--config`) overrides the search. When nothing is found, the command exits 3 and prints
+every place it searched: show that message to the user.
 
 ## Commands
 
@@ -139,9 +141,8 @@ overwrites them instead. The command prints the path it wrote.
 
 ### Step 3: Open in draw.io Desktop
 
-```bash
-open <path_to_drawio_file>
-```
+Tell the user the path `generate` printed and that the file opens in draw.io Desktop. No
+`h2t-drawio` command opens it; the user opens it the way their system opens files.
 
 ## Exporting (`/drawio export`)
 

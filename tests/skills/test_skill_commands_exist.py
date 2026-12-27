@@ -63,7 +63,6 @@ PLUGIN_BINS = {"h2t-dev": PLUGINS / "h2t-dev" / "bin" / "h2t-dev",
 
 # Skills that run no h2t command, so the version check has nothing to protect.
 NO_H2T_COMMAND = {
-    "h2t-arch/diagram-node": "research prose for a subagent; no shell command at all",
     "h2t-core/snap": "runs only the external h2t-snap binary",
     "h2t-creative/design": "deprecated pointer to style-create; its blocks are HTML/CSS",
     "h2t-dev/github-issues": "gh only",

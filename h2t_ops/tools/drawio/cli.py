@@ -1,4 +1,4 @@
-"""`h2t-drawio`: the drawio skill's two functions as a command.
+"""`h2t-drawio`: the drawio skill's functions as a command.
 
 The plugin scripts have no command line; the skill imports `generate_diagram` and
 `export_diagram` into a `uv run --with drawpyo python` session. This is the same two calls
@@ -43,6 +43,16 @@ def _parser() -> argparse.ArgumentParser:
     exp.add_argument("--page", type=int, dest="page_index", help="page index to export")
     exp.add_argument("--all-pages", action="store_true", help="all pages (pdf)")
 
+    ann = sub.add_parser("annotate", help="put a note cell beside one node; again on the same "
+                         "node replaces the text and keeps the note where the user moved it")
+    ann.add_argument("drawio", type=Path, help="the .drawio file, changed in place")
+    ann.add_argument("node", help="id of the node to annotate")
+    text = ann.add_mutually_exclusive_group(required=True)
+    text.add_argument("--html", help="the note, HTML as draw.io shows it (<b>, <br/>)")
+    text.add_argument("--html-file", type=Path, help="read the note from this file")
+    ann.add_argument("--width", type=int, default=200, help="note width (default 200)")
+    ann.add_argument("--height", type=int, default=100, help="note height (default 100)")
+
     shapes = sub.add_parser("shapes", help="list the node types generate knows: the shipped "
                             "library with a project override merged on top")
     shapes.add_argument("--shapes", help="project .drawio-shapes.toml override")
@@ -71,6 +81,18 @@ def main(argv: list[str] | None = None) -> int:
             for name, style in types.items():
                 print(f"  {name}: {style}")
         return 0
+    if args.command == "annotate":
+        from h2t_ops.tools.drawio.annotate import AnnotateError, annotate_node
+
+        html = args.html if args.html is not None else args.html_file.read_text(encoding="utf-8")
+        try:
+            note_id = annotate_node(args.drawio, args.node, html.strip(),
+                                    width=args.width, height=args.height)
+        except AnnotateError as failed:
+            print(f"h2t-drawio annotate: {failed}", file=sys.stderr)
+            return failed.code
+        print(f"{args.drawio}: {note_id}")
+        return 0
     if args.command == "generate":
         if importlib.util.find_spec("drawpyo") is None:  # the remedy beats an ImportError
             from h2t_ops.setup import hints
@@ -83,11 +105,15 @@ def main(argv: list[str] | None = None) -> int:
                                 preserve_user_edits=not args.reset,
                                 shapes_path=args.shapes, config_path=args.config)
     else:
-        from h2t_ops.tools.drawio.export import export_diagram
+        from h2t_ops.tools.drawio.export import DrawioNotFound, export_diagram
 
-        path = export_diagram(args.drawio, fmt=args.fmt, output_path=args.output,
-                              config_path=args.config, page_index=args.page_index,
-                              all_pages=args.all_pages)
+        try:
+            path = export_diagram(args.drawio, fmt=args.fmt, output_path=args.output,
+                                  config_path=args.config, page_index=args.page_index,
+                                  all_pages=args.all_pages)
+        except DrawioNotFound as missing:  # the places searched beat a traceback
+            print(f"h2t-drawio export: {missing}", file=sys.stderr)
+            return 3
     print(path)
     return 0
 

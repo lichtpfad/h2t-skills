@@ -17,7 +17,6 @@ default_format: drawio
 embed_diagram: true
 
 export:
-  drawio_path: /Applications/draw.io.app/Contents/MacOS/draw.io
   border: 10
   scale: 1
   transparent: false

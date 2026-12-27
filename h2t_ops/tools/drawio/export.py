@@ -9,7 +9,9 @@ Usage:
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -25,6 +27,58 @@ RESOURCE_DIR = resource_dir("drawio")
 DEFAULT_CONFIG = RESOURCE_DIR / "defaults.yaml"
 
 SUPPORTED_FORMATS = {"png", "svg", "pdf"}
+
+_MAC_APP = "/Applications/draw.io.app/Contents/MacOS/draw.io"
+_is_file = os.path.isfile
+
+
+class DrawioNotFound(FileNotFoundError):
+    """The draw.io Desktop app is in none of the places searched."""
+
+
+# ---------------------------------------------------------------------------
+# Finding draw.io Desktop
+# ---------------------------------------------------------------------------
+
+
+def _candidates() -> list[str]:
+    """Where draw.io Desktop installs itself on this platform, in search order."""
+    if sys.platform == "darwin":
+        return [_MAC_APP]
+    if sys.platform == "win32":
+        found = []
+        for var, tail in (("ProgramFiles", ("draw.io", "draw.io.exe")),
+                          ("LOCALAPPDATA", ("Programs", "draw.io", "draw.io.exe"))):
+            base = os.environ.get(var)
+            if base:
+                found.append(str(Path(base).joinpath(*tail)))
+        return found
+    return []
+
+
+def find_drawio(configured: str | None) -> Path:
+    """The draw.io executable: the configured path if given, else the platform's places.
+
+    A configured path that does not exist is an error, not a reason to search elsewhere.
+    """
+    hint = "Set export.drawio_path in a .drawio-skill.yaml and pass it with --config."
+    if configured:
+        path = Path(configured)
+        if _is_file(str(path)):
+            return path
+        raise DrawioNotFound(f"draw.io not found at the configured export.drawio_path: {path}")
+    searched = []
+    for candidate in _candidates():
+        if _is_file(candidate):
+            return Path(candidate)
+        searched.append(candidate)
+    for name in ("drawio", "draw.io"):
+        on_path = shutil.which(name)
+        if on_path:
+            return Path(on_path)
+        searched.append(f"{name} on PATH")
+    raise DrawioNotFound("draw.io Desktop not found. Searched: " + "; ".join(searched)
+                         + f". {hint}")
 
 
 # ---------------------------------------------------------------------------
@@ -103,9 +157,7 @@ def export_diagram(
     config = _load_config(config_path)
     export_config = config.get("export", {})
 
-    cli_path = Path(export_config.get("drawio_path", "/Applications/draw.io.app/Contents/MacOS/draw.io"))
-    if not cli_path.exists():
-        raise FileNotFoundError(f"draw.io CLI not found at: {cli_path}")
+    cli_path = find_drawio(export_config.get("drawio_path"))
 
     # -- Determine output path -----------------------------------------------
     if output_path is not None:
