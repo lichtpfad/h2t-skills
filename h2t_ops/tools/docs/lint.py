@@ -1194,22 +1194,40 @@ def _finding_ids(findings: list[dict]) -> list[str]:
     return sorted({f["id"] for f in findings})
 
 
-def _lint_delta(last: dict | None, ids: list[str]) -> dict | None:
-    """fixed / remaining / new finding ids against the last recorded run; None without one."""
+def _incomplete_reasons(findings: list[dict]) -> list[str]:
+    """Why an id comparison can miss a finding. `ids_collide`: findings without a path share
+    the id of their type, so a new one beside an old one is not new by id. `truncated`: a
+    dimension went past the per-dimension cap, and the ids it did not list are not compared."""
+    listed = [f for f in findings if f["type"] != "truncated"]
+    reasons = []
+    if len(listed) > len({f["id"] for f in listed}):
+        reasons.append("ids_collide")
+    if any(f["type"] == "truncated" for f in findings):
+        reasons.append("truncated")
+    return reasons
+
+
+def _lint_delta(last: dict | None, ids: list[str], reasons: list[str]) -> dict | None:
+    """fixed / remaining / new finding ids against the last recorded run; None without one.
+    `complete` is false when either run's ids cannot stand for its findings."""
     if last is None:
         return None
     before = last.get("finding_ids")
     before = {i for i in before if isinstance(i, str)} if isinstance(before, list) else set()
     now = set(ids)
+    old = last.get("incomplete_reasons")
+    both = sorted(set(reasons) | ({r for r in old if isinstance(r, str)} if isinstance(old, list) else set()))
     return {"since": last.get("ts"), "fixed": sorted(before - now),
-            "remaining": sorted(before & now), "new": sorted(now - before)}
+            "remaining": sorted(before & now), "new": sorted(now - before),
+            "complete": not both, "incomplete_reasons": both}
 
 
-def _record_lint_state(rp: Path, findings: list[dict], ids: list[str],
+def _record_lint_state(rp: Path, findings: list[dict], ids: list[str], reasons: list[str],
                        last: dict | None, delta: dict | None) -> None:
     row: dict = {"schema": 1,
                  "ts": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "findings_after": len(findings), "finding_ids": ids}
+                 "findings_after": len(findings), "finding_ids": ids,
+                 "incomplete_reasons": reasons}
     if delta is not None:
         row.update(findings_before=last.get("findings_after"), fixed=len(delta["fixed"]),
                    new=delta["new"])
@@ -1255,11 +1273,12 @@ def _run_doctor(rp: Path, json_output: bool = False, no_pymarkdown: bool = False
     )
     ids = _finding_ids(all_findings)
     last = _last_lint_state(rp) if (record or since_last) else None
-    delta = _lint_delta(last, ids)
+    reasons = _incomplete_reasons(all_findings)
+    delta = _lint_delta(last, ids, reasons)
     if since_last:
         report["delta"] = delta
     if record:
-        _record_lint_state(rp, all_findings, ids, last, delta)
+        _record_lint_state(rp, all_findings, ids, reasons, last, delta)
 
     if json_output:
         print(json.dumps(report, indent=2))
@@ -1272,6 +1291,8 @@ def _run_doctor(rp: Path, json_output: bool = False, no_pymarkdown: bool = False
         elif since_last:
             print(f"  since {delta['since']}: {len(delta['fixed'])} fixed, "
                   f"{len(delta['remaining'])} remaining, {len(delta['new'])} new")
+            if not delta["complete"]:
+                print(f"  comparison incomplete: {', '.join(delta['incomplete_reasons'])}")
             for i in delta["new"]:
                 print(f"    [NEW] {i}")
 

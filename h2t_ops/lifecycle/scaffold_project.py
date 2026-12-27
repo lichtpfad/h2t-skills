@@ -397,9 +397,11 @@ def cmd_github(args: argparse.Namespace) -> dict:
     r = _run(cmd)
     if r.returncode == 0:
         url = r.stdout.strip() or f"https://github.com/{args.github}"
-        repo_name_only = args.github.split("/")[-1] if "/" in args.github else args.github
-        sl = run_sync_labels(repo_name_only)
-        result = {"status": "ok", "repo": args.github, "url": url, "sync_labels": sl["status"]}
+        # The full slug: sync_labels hands it to `gh --repo`, where a bare name means the
+        # configured owner, not the repository just created.
+        sl = run_sync_labels(args.github)
+        result = {"status": "ok", "repo": args.github, "url": url,
+                  "sync_labels": {**sl, "repo": args.github, "applied": sl["status"] == "ok"}}
         titles = [t.strip() for t in (getattr(args, "milestones", None) or "").split(",") if t.strip()]
         if titles:
             result["milestones"] = create_milestones(args.github, titles)

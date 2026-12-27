@@ -106,7 +106,8 @@ and `--record` appends this run. Do not read or write that file by hand.
 
    `delta` is `null`: there is no recorded run. Say "No previous state, running full audit
    instead." and continue as stage (1) cleanup. Otherwise show each id of `delta.new` as
-   `  [NEW] <id>`, and the counts of `delta.fixed` and `delta.remaining`.
+   `  [NEW] <id>`, and the counts of `delta.fixed` and `delta.remaining`. With
+   `delta.complete` false, add "comparison incomplete" and `delta.incomplete_reasons`.
 
 2. Apply safe fixes and record the state after them:
 
@@ -255,10 +256,13 @@ h2t-docs-lint doctor --json --root "$ROOT" --since-last --record
 `delta` compares with the run Step B recorded, and `--record` appends this one. Print:
 
 ```
-findings_before: <Step B count>  findings_after: <findings count>  fixed: <len delta.fixed>  new: <delta.new>  PASS|FAIL
+findings_before: <Step B count>  findings_after: <findings count>  fixed: <len delta.fixed>  new: <delta.new>  PASS|FAIL|comparison incomplete
 ```
 
-PASS when `delta.new` is empty, FAIL otherwise.
+PASS needs both `delta.new` empty and `delta.complete` true. `delta.new` not empty: FAIL.
+`delta.complete` false: print "comparison incomplete" with `delta.incomplete_reasons`
+(`ids_collide`: findings without a path share one id; `truncated`: a dimension was capped),
+because an empty `delta.new` does not prove that nothing is new.
 
 ---
 

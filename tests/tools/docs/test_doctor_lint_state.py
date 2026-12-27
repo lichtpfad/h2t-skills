@@ -103,6 +103,50 @@ def test_since_last_reads_the_rows_the_skill_used_to_write(tmp_path, monkeypatch
     assert _naming("b.md") not in delta["new"]
 
 
+def test_delta_is_complete_when_ids_are_distinct_and_nothing_is_capped(tmp_path, monkeypatch, capsys):
+    repo = _repo(tmp_path, [])
+    for d in ("docs/adr", "docs/reports", ".claude/rules"):
+        (repo / d).mkdir(parents=True)
+    for f in (".claude/rules/documentation.md", ".pymarkdown.yaml", ".vale.ini"):
+        (repo / f).write_text("x\n")
+    _doctor(repo, monkeypatch, capsys, "--record")
+    report = _doctor(repo, monkeypatch, capsys, "--since-last")
+    assert report["findings"] == [], "the control needs a repo without findings"
+    delta = report["delta"]
+    assert delta["complete"] is True and delta["incomplete_reasons"] == []
+
+
+def test_findings_of_one_file_share_an_id(tmp_path, monkeypatch, capsys):
+    """Four missing frontmatter fields of one plan are four findings and one id."""
+    repo = _repo(tmp_path, ["a.md"])
+    _doctor(repo, monkeypatch, capsys, "--record")
+    delta = _doctor(repo, monkeypatch, capsys, "--since-last")["delta"]
+    assert "ids_collide" in delta["incomplete_reasons"]
+
+
+def test_delta_is_incomplete_when_ids_collide(tmp_path, monkeypatch, capsys):
+    """Pathless findings of one type share an id: a new one beside an old one is invisible."""
+    from h2t_ops.tools.docs import lint
+    repo = _repo(tmp_path, ["a.md"])
+    two = [{"type": "structure", "severity": "low", "path": "", "message": m, "id": "structure"}
+           for m in ("one", "two")]
+    monkeypatch.setattr(lint, "_collect_all_findings", lambda rp, no_pymarkdown=False: two)
+    _doctor(repo, monkeypatch, capsys, "--record")
+    delta = _doctor(repo, monkeypatch, capsys, "--since-last")["delta"]
+    assert delta["new"] == []
+    assert delta["complete"] is False
+    assert delta["incomplete_reasons"] == ["ids_collide"]
+
+
+def test_delta_is_incomplete_when_a_dimension_was_truncated(tmp_path, monkeypatch, capsys):
+    """Past the per-dimension cap, ids that are not listed cannot be compared."""
+    repo = _repo(tmp_path, [f"p{i}.md" for i in range(60)])
+    _doctor(repo, monkeypatch, capsys, "--record")
+    delta = _doctor(repo, monkeypatch, capsys, "--since-last")["delta"]
+    assert delta["complete"] is False
+    assert "truncated" in delta["incomplete_reasons"]
+
+
 def test_text_mode_prints_the_delta(tmp_path, monkeypatch, capsys):
     from h2t_ops.tools.docs import lint
     repo = _repo(tmp_path, ["a.md"])
@@ -120,3 +164,4 @@ def test_skill_calls_the_command_instead_of_a_jq_state_engine():
     assert not [b for b in blocks if "lint-state" in b], "the state file is the command's"
     assert "/tmp/" not in text
     assert "--since-last" in text and "--record" in text
+    assert "delta.complete" in text and "comparison incomplete" in text

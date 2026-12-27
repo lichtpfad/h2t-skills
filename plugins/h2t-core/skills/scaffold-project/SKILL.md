@@ -218,12 +218,13 @@ h2t-scaffold-project github \
   --description "{description}" \
   --source "{project_path}" \
   [--private] \
-  [--milestones "{milestones}"]
+  [--milestones='{milestones}']
 ```
 
-Pass `--milestones` only when the user gave names. The JSON `milestones` field lists the
-titles in three groups: `created`, `existing` (already in the repo, not an error), and
-`failed` (each with its error). Show it.
+Pass `--milestones` only when the user gave names. The single quotes keep the shell from
+expanding `$(...)` or `$VAR` in a title. Write a single quote inside a title as `'\''`.
+The JSON `milestones` field lists the titles in three groups: `created`, `existing`
+(already in the repo, not an error), and `failed` (each with its error). Show it.
 
 If error → show it but continue.
 

@@ -98,3 +98,25 @@ def test_skill_has_no_gh_milestone_command():
     text = SKILL.read_text(encoding="utf-8")
     assert "gh milestone" not in text, "gh has no milestone command; use --milestones"
     assert "--milestones" in text
+
+
+def test_labels_are_synced_on_the_full_slug(monkeypatch):
+    """sync_labels passes its argument to `gh --repo`: a bare name lands on the configured
+    owner, not on the repo just created."""
+    from unittest.mock import MagicMock, patch
+    monkeypatch.setattr(scaffold_project, "_run", _Gh())
+    with patch("h2t_ops.lifecycle.scaffold_project.subprocess.run") as sub:
+        sub.return_value = MagicMock(returncode=0, stdout="OK: type:bug", stderr="")
+        result = scaffold_project.cmd_github(_args(github="acme/widget"))
+    cmd = sub.call_args[0][0]
+    assert "acme/widget" in cmd and "widget" not in [c for c in cmd if c != "acme/widget"]
+    assert result["sync_labels"]["status"] == "ok"
+    assert result["sync_labels"]["repo"] == "acme/widget"
+    assert result["sync_labels"]["applied"] is True
+
+
+def test_skill_quotes_milestone_titles_against_expansion():
+    text = SKILL.read_text(encoding="utf-8")
+    assert "--milestones='{milestones}'" in text
+    assert '--milestones "{milestones}"' not in text
+    assert "'\\''" in text, "the skill says how a title with a single quote is passed"
