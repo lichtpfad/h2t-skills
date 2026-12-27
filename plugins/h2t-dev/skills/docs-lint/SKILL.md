@@ -94,46 +94,26 @@ Output exactly 3 lines:
 
 ## Branch: Maintenance (stage 2)
 
-```bash
-# Read last valid state (schema=1, handle corrupt lines)
-# -R reads raw lines and fromjson? drops the corrupt ones; the last schema-1 line wins.
-LAST_STATE=$(jq -cR 'fromjson? | select(.schema == 1)' "$ROOT/.h2t/lint-state.jsonl" 2>/dev/null | tail -1)
+`doctor` keeps the run history in `.h2t/lint-state.jsonl` itself: `--since-last` adds a
+`delta` field (finding ids `fixed`, `remaining` and `new` against the last recorded run),
+and `--record` appends this run. Do not read or write that file by hand.
 
-# If no valid state → fall back to full audit
-if [ -z "$LAST_STATE" ]; then
-  echo "No previous state — running full audit instead."
-  # → continue as stage (1) cleanup
-fi
+1. Compare with the last recorded run:
 
-# Capture current finding IDs via doctor --json
-h2t-docs-lint doctor --json --root "$ROOT" > /tmp/lint-current.json 2>/dev/null
-CURRENT_IDS=$(jq '[.findings[].id]' /tmp/lint-current.json 2>/dev/null || echo "[]")
-LAST_IDS=$(echo "$LAST_STATE" | jq '.finding_ids // []' 2>/dev/null || echo "[]")
+   ```bash
+   h2t-docs-lint doctor --json --root "$ROOT" --since-last
+   ```
 
-# Delta = IDs in current but not in last
-NEW_IDS=$(jq -n --argjson cur "$CURRENT_IDS" --argjson last "$LAST_IDS" '$cur - $last')
+   `delta` is `null`: there is no recorded run. Say "No previous state, running full audit
+   instead." and continue as stage (1) cleanup. Otherwise show each id of `delta.new` as
+   `  [NEW] <id>`, and the counts of `delta.fixed` and `delta.remaining`.
 
-# Apply safe fixes automatically
-h2t-docs-lint fix-safe --root "$ROOT"
+2. Apply safe fixes and record the state after them:
 
-# Show only delta
-jq -r '.[]' <<< "$NEW_IDS" | while read id; do echo "  [NEW] $id"; done
-```
-
-Append state:
-```bash
-mkdir -p "$ROOT/.h2t"
-AFTER_IDS=$(jq '[.findings[].id]' /tmp/lint-current.json 2>/dev/null || echo "[]")
-AFTER_COUNT=$(jq '.findings | length' /tmp/lint-current.json 2>/dev/null || echo 0)
-jq -n \
-  --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --argjson after_count "$AFTER_COUNT" \
-  --argjson new_ids "$NEW_IDS" \
-  --argjson after_ids "$AFTER_IDS" \
-  '{schema:1,ts:$ts,mode:"maintenance",findings_after:$after_count,new:$new_ids,finding_ids:$after_ids}' \
-  >> "$ROOT/.h2t/lint-state.jsonl"
-rm -f /tmp/lint-current.json
-```
+   ```bash
+   h2t-docs-lint fix-safe --root "$ROOT"
+   h2t-docs-lint doctor --json --root "$ROOT" --record
+   ```
 
 ---
 
@@ -164,10 +144,11 @@ Dry-run mode (`$DRY_RUN` = `--dry-run`): skip commits and issue creation through
 ### Step B: Capture before-state
 
 ```bash
-mkdir -p "$ROOT/.h2t"
-h2t-docs-lint doctor --json --root "$ROOT" > "$ROOT/.h2t/lint-before.json" 2>/dev/null
-BEFORE_COUNT=$(jq '.findings | length' "$ROOT/.h2t/lint-before.json" 2>/dev/null || echo 0)
+h2t-docs-lint doctor --json --root "$ROOT" --record
 ```
+
+`--record` appends this run to the history, so Step H compares against it. Keep the number
+of `findings` as `findings_before`.
 
 ### Step C: Multi-angle analysis
 
@@ -224,27 +205,28 @@ fi
 
 Only if GH_AUTH_OK=1 AND stage ≠ 4 AND DRY_RUN is empty.
 
+Check for an existing issue first:
+
 ```bash
-# Check for existing issue first
-EXISTING=$(gh issue list --label "type:docs-lint" \
-  --search "$ISSUE_TITLE" --json number,title 2>/dev/null | jq '.[0].number // empty')
+gh issue list --label "type:docs-lint" --search "$ISSUE_TITLE" --json number,title
+```
 
-if [ -n "$EXISTING" ]; then
-  echo "Existing issue #$EXISTING. Update or create new? (u/n)"
-else
-  # Create labels if missing
-  gh label create "type:docs-lint" --color "0075ca" \
-    --description "docs-lint audit finding" 2>/dev/null || true
-  gh label create "priority:p0" --color "b60205" 2>/dev/null || true
-  gh label create "priority:p1" --color "d93f0b" 2>/dev/null || true
+If the list is not empty, ask "Existing issue #<number>. Update or create new? (u/n)".
+Otherwise create the labels if missing and the issue:
 
-  # One issue per dimension with findings
-  gh issue create \
-    --title "$ISSUE_TITLE" \
-    --body "$ISSUE_BODY" \
-    --label "type:docs-lint" \
-    --label "$PRIORITY_LABEL"
-fi
+```bash
+# Create labels if missing
+gh label create "type:docs-lint" --color "0075ca" \
+  --description "docs-lint audit finding" 2>/dev/null || true
+gh label create "priority:p0" --color "b60205" 2>/dev/null || true
+gh label create "priority:p1" --color "d93f0b" 2>/dev/null || true
+
+# One issue per dimension with findings
+gh issue create \
+  --title "$ISSUE_TITLE" \
+  --body "$ISSUE_BODY" \
+  --label "type:docs-lint" \
+  --label "$PRIORITY_LABEL"
 ```
 
 Dry-run: print issue titles/bodies to stdout instead.
@@ -267,50 +249,16 @@ Stage 4: skip all fixes.
 ### Step H: Validation gate
 
 ```bash
-h2t-docs-lint doctor --json --root "$ROOT" > "$ROOT/.h2t/lint-after.json" 2>/dev/null
-
-DELTA=$(jq -n \
-  --slurpfile before "$ROOT/.h2t/lint-before.json" \
-  --slurpfile after "$ROOT/.h2t/lint-after.json" \
-  '($before[0].findings | map(.id)) as $b_ids |
-   ($after[0].findings | map(.id)) as $a_ids |
-   {
-     fixed:     ($b_ids - $a_ids | length),
-     remaining: ($after[0].findings | length),
-     new:       ($a_ids - $b_ids),
-     pass:      (($a_ids - $b_ids | length) == 0)
-   }')
-
-FIXED=$(echo "$DELTA" | jq '.fixed')
-AFTER_COUNT=$(jq '.findings | length' "$ROOT/.h2t/lint-after.json")
-NEW_IDS=$(echo "$DELTA" | jq '.new')
-PASS=$(echo "$DELTA" | jq '.pass')
-AFTER_IDS=$(jq '[.findings[].id]' "$ROOT/.h2t/lint-after.json")
-PROJECT_TYPE=$(jq -r '(.project_type // .template // "unknown")' \
-  "$ROOT/.h2t/docs-lint.yaml" 2>/dev/null || echo "unknown")
-
-echo "findings_before: $BEFORE_COUNT  findings_after: $AFTER_COUNT  fixed: $FIXED  new: $NEW_IDS  $([ "$PASS" = "true" ] && echo PASS || echo FAIL)"
-
-rm -f "$ROOT/.h2t/lint-before.json" "$ROOT/.h2t/lint-after.json"
+h2t-docs-lint doctor --json --root "$ROOT" --since-last --record
 ```
 
-### Step I: Append state
+`delta` compares with the run Step B recorded, and `--record` appends this one. Print:
 
-```bash
-jq -n \
-  --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --arg pt "$PROJECT_TYPE" \
-  --argjson before_count "$BEFORE_COUNT" \
-  --argjson after_count "$AFTER_COUNT" \
-  --argjson fixed "$FIXED" \
-  --argjson new_ids "$NEW_IDS" \
-  --argjson pass_val "$PASS" \
-  --argjson after_ids "$AFTER_IDS" \
-  '{schema:1,ts:$ts,mode:"full",project_type:$pt,
-    findings_before:$before_count,findings_after:$after_count,
-    fixed:$fixed,new:$new_ids,pass:$pass_val,finding_ids:$after_ids}' \
-  >> "$ROOT/.h2t/lint-state.jsonl"
 ```
+findings_before: <Step B count>  findings_after: <findings count>  fixed: <len delta.fixed>  new: <delta.new>  PASS|FAIL
+```
+
+PASS when `delta.new` is empty, FAIL otherwise.
 
 ---
 

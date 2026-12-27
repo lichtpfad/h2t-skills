@@ -210,15 +210,20 @@ repo most rows will be red — that is fine and recorded; a missing row is not.
 
 Ask: "Создать GitHub repo `{github_slug}`? (public/private/skip)"
 
-If public or private:
+If public or private, also ask: "Создать начальные milestones? Введи названия через запятую (или skip):"
 
 ```bash
 h2t-scaffold-project github \
   --github "{github_slug}" \
   --description "{description}" \
   --source "{project_path}" \
-  [--private]
+  [--private] \
+  [--milestones "{milestones}"]
 ```
+
+Pass `--milestones` only when the user gave names. The JSON `milestones` field lists the
+titles in three groups: `created`, `existing` (already in the repo, not an error), and
+`failed` (each with its error). Show it.
 
 If error → show it but continue.
 
@@ -226,17 +231,9 @@ If skip → remind: "Создай вручную и добавь remote: `git re
 
 ---
 
-## Step 7: GitHub Milestones & Labels (code-github only, optional)
+## Step 7: GitHub Labels (code-github only, optional)
 
-Ask: "Создать начальные milestones? Введи названия через запятую (или skip):"
-
-If user provides names:
-
-```bash
-for milestone in {milestones}; do
-  gh milestone create --title "$milestone" --repo "{github_slug}"
-done
-```
+Milestones are created in Step 6 by `--milestones`.
 
 Labels are applied by a separate skill — canonical labels live in
 `~/.h2t/config/labels.json` and are synced by `/h2t-dev:docs-sync-labels`. Tell the user:

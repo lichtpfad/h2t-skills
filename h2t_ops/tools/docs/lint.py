@@ -84,6 +84,10 @@ _SUBCOMMANDS = frozenset(
 # What each may write into the repository: h2t_ops/core/repo_writers.py (#548 §7.1).
 _FIX_SAFE = "h2t-docs-lint fix-safe"
 _FIX_INDEX = "h2t-docs-lint fix-index"
+_DOCTOR = "h2t-docs-lint doctor"
+# The run history `doctor --record` appends to and `--since-last` reads (#613). docs-init
+# creates it empty; rows are JSON objects, schema 1, the last schema-1 row is the last run.
+_LINT_STATE = ".h2t/lint-state.jsonl"
 
 _VENDOR_EXCLUDE = {
     ".venv", "venv", "node_modules", "__pycache__", "dist", "build",
@@ -1169,8 +1173,52 @@ def _run_fix_index(rp: Path, apply: bool = False, plan_file: str | None = None) 
         print("  Note: README has no markers — run with --apply to append index section.")
 
 
+def _last_lint_state(rp: Path) -> dict | None:
+    """The last schema-1 row of the run history; corrupt lines and other schemas are skipped."""
+    try:
+        text = (rp / _LINT_STATE).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    last = None
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("schema") == 1:
+            last = row
+    return last
+
+
+def _finding_ids(findings: list[dict]) -> list[str]:
+    return sorted({f["id"] for f in findings})
+
+
+def _lint_delta(last: dict | None, ids: list[str]) -> dict | None:
+    """fixed / remaining / new finding ids against the last recorded run; None without one."""
+    if last is None:
+        return None
+    before = last.get("finding_ids")
+    before = {i for i in before if isinstance(i, str)} if isinstance(before, list) else set()
+    now = set(ids)
+    return {"since": last.get("ts"), "fixed": sorted(before - now),
+            "remaining": sorted(before & now), "new": sorted(now - before)}
+
+
+def _record_lint_state(rp: Path, findings: list[dict], ids: list[str],
+                       last: dict | None, delta: dict | None) -> None:
+    row: dict = {"schema": 1,
+                 "ts": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "findings_after": len(findings), "finding_ids": ids}
+    if delta is not None:
+        row.update(findings_before=last.get("findings_after"), fixed=len(delta["fixed"]),
+                   new=delta["new"])
+    store.repo(rp, _DOCTOR).append(_LINT_STATE, json.dumps(row, ensure_ascii=False))
+
+
 def _run_doctor(rp: Path, json_output: bool = False, no_pymarkdown: bool = False,
-                fail_on: str | None = None) -> None:
+                fail_on: str | None = None, record: bool = False,
+                since_last: bool = False) -> None:
     all_findings = _collect_all_findings(rp, no_pymarkdown=no_pymarkdown)
     status = status_from_findings(all_findings)
     orphans = [f for f in all_findings if f["type"] == "orphan"]
@@ -1205,6 +1253,13 @@ def _run_doctor(rp: Path, json_output: bool = False, no_pymarkdown: bool = False
         safe_next_action=safe_next,
         git_head=_get_git_head(rp),
     )
+    ids = _finding_ids(all_findings)
+    last = _last_lint_state(rp) if (record or since_last) else None
+    delta = _lint_delta(last, ids)
+    if since_last:
+        report["delta"] = delta
+    if record:
+        _record_lint_state(rp, all_findings, ids, last, delta)
 
     if json_output:
         print(json.dumps(report, indent=2))
@@ -1212,6 +1267,13 @@ def _run_doctor(rp: Path, json_output: bool = False, no_pymarkdown: bool = False
         print_header(f"docs-lint doctor: {rp}")
         print(f"  status: {status}")
         print(f"  {summary}")
+        if since_last and delta is None:
+            print(f"  since last: no recorded run in {_LINT_STATE}")
+        elif since_last:
+            print(f"  since {delta['since']}: {len(delta['fixed'])} fixed, "
+                  f"{len(delta['remaining'])} remaining, {len(delta['new'])} new")
+            for i in delta["new"]:
+                print(f"    [NEW] {i}")
 
     # A dimension-scoped exit exists so a gate can be narrower than the report. Every other
     # dimension carries a known non-zero baseline here, so a CI step reading the process
@@ -1550,6 +1612,11 @@ def main() -> None:
                 "code would be red on day one for unrelated reasons (#423)."
             ),
         )
+        parser.add_argument("--record", action="store_true",
+                            help=f"doctor: append this run's finding ids to {_LINT_STATE}")
+        parser.add_argument("--since-last", dest="since_last", action="store_true",
+                            help="doctor: add a delta (fixed / remaining / new finding ids) "
+                                 "against the last recorded run")
         parser.add_argument("--plan", default=None, metavar="FILE")
         parser.add_argument("--older-than", dest="older_than", type=int, default=60,
                             metavar="DAYS",
@@ -1571,7 +1638,8 @@ def main() -> None:
             _run_fix_index(rp, apply=args.apply, plan_file=args.plan)
         elif cmd == "doctor":
             _run_doctor(rp, json_output=args.json_output, no_pymarkdown=args.no_pymarkdown,
-                    fail_on=getattr(args, "fail_on", None))
+                    fail_on=getattr(args, "fail_on", None), record=args.record,
+                    since_last=args.since_last)
         elif cmd == "retire":
             _run_retire(rp, apply=args.apply, stale_days=args.older_than,
                         json_output=args.json_output,

@@ -47,6 +47,8 @@ REPO_WRITERS: dict[str, dict[str, tuple[str, ...]]] = {
         "rename": ("docs/*", "deliverables/*"),
     },
     "h2t-docs-lint fix-index": {"replace": ("docs/README.md", _LINT_APPLY)},
+    # doctor --record: the run history docs-init created (#613).
+    "h2t-docs-lint doctor": {"append": (".h2t/lint-state.jsonl",)},
     "h2t-docs-lint retire": {"rename": (*_LIFECYCLE_DOCS, "docs/archive/*")},
     "h2t-docs-lint new": {"create": ("docs/superpowers/plans/*.md", "docs/superpowers/specs/*.md",
                                      "docs/adr/*.md")},
