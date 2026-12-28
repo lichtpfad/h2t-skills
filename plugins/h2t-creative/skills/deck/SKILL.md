@@ -41,22 +41,24 @@ Act on the result, in this order:
 
 ## Setup
 
-Profiles live in two places, and a profile is looked up in that order:
+`h2t-creative` resolves a profile name to its directory, the same way `h2t-creative assemble`
+does. A profile you created shadows a shipped one of the same name.
 
 ```bash
-h2t-creative profiles-dir          # profiles you created (= h2t-ops paths get data:creative/profiles)
-echo "$(h2t-creative root)/profiles" # profiles shipped with the CLI
+h2t-creative profiles --json          # every profile: name, path, source (user, 3.x, shipped)
+h2t-creative profile-dir <name>       # the directory of one profile; exit 5 if there is none
 ```
 
-Below, `<profile dir>` is `<first>/<name>` when the profile is in the first directory, else
-`<second>/<name>`. A profile of yours shadows a shipped one of the same name, and
-`h2t-creative assemble` resolves it the same way.
+Below, `<profile dir>` is the `path` of the chosen profile in that list, or what
+`h2t-creative profile-dir <name>` prints.
 
 ## Step 1: Choose profile
 
 ```bash
-ls "$(h2t-creative profiles-dir)" "$(h2t-creative root)/profiles" 2>/dev/null
+h2t-creative profiles --json
 ```
+
+Show the names and sources, ask which one.
 
 Read `<profile dir>/DESIGN.md` as context.
 

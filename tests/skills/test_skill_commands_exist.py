@@ -302,7 +302,7 @@ NO_JSON = {
     # Commands with no JSON mode at all (fix round 1, ruling 3b).
     **{form: "produces an artifact or human text; no machine-readable result consumed by "
              "the skill"
-       for form in ("h2t-drawio generate", "h2t-drawio export", "h2t-creative root",
+       for form in ("h2t-drawio generate", "h2t-drawio export",
                     "h2t-creative profiles-dir", "h2t-creative assemble",
                     "h2t-detect-project", "h2t-agent-profile")},
     # docs-lint's mode parser is shared, so --json is listed for every mode, but only

@@ -43,21 +43,12 @@ the CLI or the plugins never touches them:
 
 ```bash
 h2t-creative profiles-dir          # $PROFILES_DIR (= h2t-ops paths get data:creative/profiles)
-echo "$(h2t-creative root)/profiles" # $SHIPPED_PROFILES: the profiles shipped with the CLI
+h2t-creative profiles --json       # the names already taken, with path and source
 ```
 
-Create `$PROFILES_DIR` if it does not exist. Never write under `h2t-creative root`: that
-directory belongs to the installed CLI and is replaced on every update.
-
-**A profile made before this change** was written into the plugin cache
-(`~/.claude/plugins/cache/lichtpfad/h2t-creative/<version>/profiles/<name>/`). It is still
-there, and nothing moves it. To keep using it, copy that directory once into the one
-`h2t-creative profiles-dir` prints — the user does it, or approves it, since it names a
-path in their plugin cache:
-
-```text
-~/.claude/plugins/cache/lichtpfad/h2t-creative/<version>/profiles/<name>/  →  $(h2t-creative profiles-dir)/<name>/
-```
+Create `$PROFILES_DIR` if it does not exist. Never write into the directory of a shipped
+profile (`source: shipped` in the list): it belongs to the installed CLI and is replaced on
+every update.
 
 ## Wizard Steps
 
@@ -127,8 +118,12 @@ Generate from wizard color palette answers. Must define:
 
 ### Component stubs
 
-Copy component HTML/CSS from `$SHIPPED_PROFILES/h2t-default/components/` as starting point,
-then update color references to match the new tokens.css palette.
+Copy component HTML/CSS from the `components/` directory of h2t-default as starting point,
+then update color references to match the new tokens.css palette:
+
+```bash
+h2t-creative profile-dir h2t-default
+```
 
 ### fx/ boilerplate (if requested)
 
@@ -165,4 +160,5 @@ If yes: ask "Palette name and colors (bg, fg, accent hex values)?"
 Write as `palettes/<name>.css` defining the same set of `--color-*` vars as `default.css`.
 Repeat until user says no.
 
-Then run `h2t-creative:style-validate <name>` to confirm the profile is complete.
+Then run `h2t-creative validate <name> --json` (the check behind `h2t-creative:style-validate`)
+to confirm the profile is complete.
