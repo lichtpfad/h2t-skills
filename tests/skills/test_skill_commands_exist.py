@@ -311,8 +311,6 @@ NO_JSON = {
     "h2t-docs-lint audit": "this mode ignores --json and prints the human audit",
     "h2t-docs-lint fix-safe": "this mode ignores --json and prints what it fixed",
     "h2t-docs-lint fix-index": "this mode ignores --json and prints the index diff",
-    # The bare path is the result: the skill substitutes it into a shell path with $(...).
-    "h2t-ops paths get": "the human output is the path itself, used inside $(...)",
 }
 # A deliberate human/markdown format on a call the skill does consume, with the reason the
 # skill gives for it.

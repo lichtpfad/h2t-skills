@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("paths", help="Where each place lives: list, get <id>, set <place> <path>")
     sub.add_parser("settings", help="Every path and interface setting, with its source: list, get <name>")
     sub.add_parser("index", help="The session index state/index.sqlite: rebuild, query --project <id>")
-    sub.add_parser("sessions", help="Sessions by domain, project, repo, branch: list (default), status, backfill")
+    sub.add_parser("sessions", help="Sessions by domain, project, repo, branch: list (default), status, backfill, overview")
     for spec in discover():
         spec.register(sub)
     return p

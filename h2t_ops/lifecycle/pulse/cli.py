@@ -1,4 +1,4 @@
-"""`h2t-ops sessions`: list (default), status, backfill."""
+"""`h2t-ops sessions`: list (default), status, backfill, daily, page, overview."""
 
 from __future__ import annotations
 
@@ -10,9 +10,17 @@ from pathlib import Path
 from h2t_ops.core.errors import UsageError
 from h2t_ops.core.output import emit
 from h2t_ops.lifecycle.index import query
-from h2t_ops.lifecycle.pulse import backfill, daily, page, record, status, view
+from h2t_ops.lifecycle.pulse import (
+    backfill,
+    daily,
+    overview,
+    page,
+    record,
+    status,
+    view,
+)
 
-_COMMANDS = ("list", "status", "backfill", "daily", "page")
+_COMMANDS = ("list", "status", "backfill", "daily", "page", "overview")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -57,6 +65,8 @@ def _parser() -> argparse.ArgumentParser:
     pg.add_argument("--no-open", action="store_true", help="Build only")
     pg.add_argument("--out", type=Path, help="Write the page here instead of state/sessions.html")
     pg.set_defaults(fn=_page)
+    sub.add_parser("overview", help="Every project's milestone, open issues and last session, "
+                   "grouped active/slow/stalled (gh, network)").set_defaults(fn=_overview)
     for s in sub.choices.values():
         s.add_argument("--json", dest="as_json", action="store_true")
     return p
@@ -100,6 +110,11 @@ def _page(args) -> dict | str:
     if not args.no_open:
         webbrowser.open(path.as_uri())
     return {"path": str(path)} if args.as_json else str(path)
+
+
+def _overview(args) -> dict | str:
+    result = overview.build(gh=overview.run_gh)
+    return result if args.as_json else overview.render(result)
 
 
 def main(argv: list[str]) -> int:
