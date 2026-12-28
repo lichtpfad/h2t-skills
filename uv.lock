@@ -462,7 +462,7 @@ wheels = [
 
 [[package]]
 name = "h2t-ops"
-version = "4.1.3"
+version = "4.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "google-api-python-client" },

@@ -40,6 +40,8 @@ google-auth-oauthlib==1.4.0
     # via h2t-ops
 googleapis-common-protos==1.75.0
     # via google-api-core
+greenlet==3.5.6
+    # via playwright
 h11==0.16.0
     # via httpcore
 httpcore==1.0.9
@@ -75,6 +77,8 @@ packaging==26.2
     # via onnxruntime
 pillow==13.0.0
     # via rapidocr-onnxruntime
+playwright==1.66.0
+    # via h2t-ops
 proto-plus==1.28.0
     # via google-api-core
 protobuf==7.34.1
