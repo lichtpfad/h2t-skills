@@ -6,6 +6,61 @@ One CHANGELOG for the whole pack from 4.0.0 on. The per-plugin files
 
 ## Unreleased
 
+## 4.2.0
+
+### Guards on outward and unpushed work
+
+- `outward-door` (PreToolUse, h2t-core): a one-way command, `gmail draft|reply|forward|send|draft-send`
+  and `telegram send|send-file|forward-message`, runs only after a preview built by the
+  connector, a risk level from `~/.h2t/config/outward.yaml` (level 2 when the file is absent),
+  a checklist for this exact text at levels 2 and 3 (matched by sha256), and the owner's yes in
+  the permission prompt. `--preview` on those commands sends nothing (refs #756).
+- `push-reminder` (Stop, h2t-core, opt-in with `guards: [push]` in `user.yaml`): at the end of a
+  turn it names the branches whose commits from this session no remote holds, once per state.
+  Branches whose tip predates the session's first commit are not counted, so branches left
+  behind by squash merges stay out of it (#762).
+- `commit-guard` (PreToolUse, opt-in with `guards: [commit]`): blocks an agent commit on the
+  default branch of a repository with `origin`; `~/.h2t/config/commit-guard.yaml` allows a repo
+  (#723). Off by default: agents commit to main as normal practice in many repos.
+
+### Gmail
+
+- `--cc` and `--bcc` on `gmail draft|send|reply|forward`; `gmail read` returns them. The outward
+  door takes the highest risk level over To, Cc and Bcc and lists every recipient (#720).
+
+### Skills call the commands that exist
+
+- `h2t-creative profiles [--json]`, `profile-dir <name>` and `validate <name>`: one profile
+  resolver (user folder, then the 3.x folder, then shipped) used by `assemble` and by the deck,
+  landing, style-create and style-validate skills. `validate` checks the profile files the
+  skill used to describe in prose; the text colour may be `--color-fg` or `--color-text`
+  (#614, #615).
+- `h2t-scaffold-project github --milestones "M1,M2"` creates milestones through the GitHub API
+  (the skill looped `gh milestone create`, which does not exist); labels are synced on the full
+  `owner/name` slug (#611).
+- `h2t-docs-lint doctor --record` and `--since-last` keep the run history in
+  `.h2t/lint-state.jsonl` and report new and fixed findings; `delta.complete` is false when
+  finding ids collide or a dimension was capped, and the skill then says "comparison
+  incomplete" instead of PASS (#613).
+- `h2t-ops sessions overview [--json]`: the dev-overview dashboard in one command. Repositories
+  from domains.yaml, else the repositories sessions ran in, else `gh repo list`; a failed
+  listing is reported in `summary.discovery_error` (#612).
+- MeetGeek: the local-file flow is `h2t-ops meetgeek upload --from-file`, followed after 24 hours
+  by `drive-audit --revoke` and a read-back (#619).
+- pre-merge-check scans secrets with gitleaks over `FETCH_HEAD..HEAD` of the default branch; a
+  missing tool, base or fetch reports NOT CHECKED, never a pass (#630).
+- snap installs the release binaries of `lichtpfad/h2t-snap` (latest), and ten more skill texts
+  point at real commands and paths (#623).
+
+### Fixes
+
+- The SessionStart index names `~/.h2t/secrets/` (#749); the external install guide describes
+  the 4.x bootstrap (#748); `connectors-check` reports a non-UTF-8 secrets file per row instead
+  of failing the run (#713).
+- CI: `issue-fields` warns instead of failing; `closed-without-trace` accepts a resolution
+  comment on a `type:decision` issue and an issue closed by a merged PR or commit in another
+  repository (#752).
+
 ### Creative
 
 - `h2t-creative check --page dist/index.html --out qa`: opens every slide in Chrome and checks
