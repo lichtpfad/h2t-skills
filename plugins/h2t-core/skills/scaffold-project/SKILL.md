@@ -236,10 +236,21 @@ If skip → remind: "Создай вручную и добавь remote: `git re
 
 Milestones are created in Step 6 by `--milestones`.
 
-Labels are applied by a separate skill — canonical labels live in
-`~/.h2t/config/labels.json` and are synced by `/h2t-dev:docs-sync-labels`. Tell the user:
+Canonical labels were already applied in Step 6: `h2t-scaffold-project github` syncs them
+after it creates the repo. Show its `sync_labels` field (`ok`, `error` or `skip`).
 
-"Запусти `/h2t-dev:docs-sync-labels` в новом репо для применения канонических labels."
+To show the current state of the labels, run the dry run (it changes nothing):
+
+```bash
+h2t-docs-sync-labels {github_slug}
+```
+
+Apply only if Step 6 reported `sync_labels` as `error` or `skip`, or Step 6 was skipped and
+the repo was created by hand. Ask the user first:
+
+```bash
+h2t-docs-sync-labels --apply {github_slug}
+```
 
 ---
 

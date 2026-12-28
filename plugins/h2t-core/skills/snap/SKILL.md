@@ -28,16 +28,20 @@ h2t-snap must be installed. Check:
 h2t-snap --version
 ```
 
-If not found, build from source:
+If not found, download the binary from the latest release of the public repository
+`lichtpfad/h2t-snap` into a directory on PATH (`BIN_DIR` below). Every release carries both
+builds, so no GitHub login is needed:
 
 ```bash
-# macOS
-git clone https://github.com/lichtpfad/h2t-snap && cd h2t-snap
-swift build -c release
-cp .build/release/h2t-snap /usr/local/bin/
+# macOS (Apple Silicon)
+curl -fL -o "$BIN_DIR/h2t-snap" https://github.com/lichtpfad/h2t-snap/releases/latest/download/h2t-snap-macos-arm64
+chmod +x "$BIN_DIR/h2t-snap"
 
-# Windows — download h2t-snap.exe from GitHub Releases
+# Windows (Git Bash)
+curl -fL -o "$BIN_DIR/h2t-snap.exe" https://github.com/lichtpfad/h2t-snap/releases/latest/download/h2t-snap.exe
 ```
+
+Building from source with a Swift toolchain is the fallback, described in that repository.
 
 **macOS permissions:** Screen Recording (for capture) + Accessibility (for click/type). Granted on first run via system dialog. Exit code 5 = permission denied.
 

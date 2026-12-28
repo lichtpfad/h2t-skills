@@ -75,26 +75,14 @@ The version check above is the first gate: a machine without the CLI is handled 
 outcome 3 or 4 hands over the bootstrap, which installs the current release in one
 command. Everything below assumes the check passed.
 
-`h2t-setup` drives `uv tool`, so check for `uv` before Step 3:
-
-The snippet below is POSIX shell. On Windows run it from Git Bash, which the audit
-confirmed present as `/usr/bin/sh`; native PowerShell or CMD will not parse `if !
-command -v` and would fail before printing the message it exists to print. The install
-line the message prints for Windows is PowerShell, because that is what installs uv
-there — it is what the user runs next, not what runs this snippet.
+`h2t-setup` drives `uv tool`, so check for `uv` before Step 3. The doctor reports it:
 
 ```bash
-if ! command -v uv >/dev/null 2>&1; then
-  echo "ERROR: uv is not on PATH, and every remedy this skill offers needs it." >&2
-  echo "Install it, then re-run:" >&2
-  echo "  macOS/Linux  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
-  echo "  Windows      powershell -c \"irm https://astral.sh/uv/install.ps1 | iex\"" >&2
-  exit 3
-fi
+h2t-ops setup doctor --json
 ```
 
-The message names the missing prerequisite and how to install it, and exits 3 — the config
-exit code the connector contract already uses. Without it, a machine with no uv would see
+If `uv.status` is `missing`, show the user `uv.hint` as it is and stop: every remedy this
+skill offers needs uv. Without this check, a machine with no uv would see
 `uv: command not found` from deep inside `h2t-setup` and nothing else.
 
 ### Step 2: Doctor

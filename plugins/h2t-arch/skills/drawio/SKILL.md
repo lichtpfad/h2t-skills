@@ -1,8 +1,8 @@
 ---
 name: drawio
-description: "Generates, exports, and validates draw.io architecture diagrams. Creates styled .drawio files from graph descriptions using project-specific shape libraries (TOML). Supports PNG/SVG/PDF export via draw.io Desktop CLI. Triggers on: /drawio, 'create diagram', 'architecture diagram', 'draw.io diagram', 'export diagram', 'generate drawio'., 'h2t-arch:drawio'"
+description: "Generates and exports draw.io architecture diagrams. Creates styled .drawio files from graph descriptions using project-specific shape libraries (TOML). Supports PNG/SVG/PDF export via draw.io Desktop CLI. Triggers on: /drawio, 'create diagram', 'architecture diagram', 'draw.io diagram', 'export diagram', 'generate drawio'., 'h2t-arch:drawio'"
 compatibility: "Requires the h2t-ops CLI with its drawio extra (h2t-drawio generate needs
-  drawpyo), the draw.io desktop app for export, and Node for the validators."
+  drawpyo) and the draw.io desktop app for export."
 metadata:
   author: lichtpfad
   version: 1.0.1
@@ -55,9 +55,6 @@ Export additionally needs the draw.io Desktop CLI at
 |---------|-------------|--------|
 | `/drawio create <path>` | Create new diagram from graph description | Available |
 | `/drawio export <path> [--format png\|svg\|pdf]` | Export to raster/vector | Available |
-| `/drawio validate <path>` | Check diagram quality | Planned (Iter 4) |
-| `/drawio update <path>` | Modify existing diagram | Planned (Iter 3) |
-| `/drawio convert <mermaid> --output <drawio>` | Convert Mermaid to styled .drawio | Planned (Iter 3) |
 
 ## Quick Start
 

@@ -63,7 +63,7 @@ h2t-ops drive get-file FILE_ID --json
 h2t-ops drive docs create "My Report" --json
 h2t-ops drive docs create "My Report" --folder-id FOLDER_ID --json
 
-# Trash/delete (destructive — see Manual E2E Smoke Recipe below)
+# Trash/delete (destructive: see Safety above)
 h2t-ops drive trash FILE_ID --confirm-name "exact-file-name.txt" --json
 h2t-ops drive delete FILE_ID --confirm-name "exact-file-name.txt" --confirm-permanent --json
 
@@ -117,54 +117,3 @@ In Claude Code, check readiness through:
 - Cloud HTML deployment: preserve relative paths with `upload-folder`, not single-file upload.
 - `delete` without `--confirm-permanent` raises UsageError — this is intentional.
 - `trash`/`delete` name mismatch (case-insensitive): command checks actual Drive file name before executing.
-
-## Manual E2E Smoke Recipe
-
-> Run only with `$env:H2T_E2E_CONNECTORS="1"` and a safe test folder.
-> Destructive commands (trash, delete) require explicit manual approval per resource.
-> Automated E2E for destructive ops is intentionally excluded from `tests/e2e/`.
-
-### Upload + update existing + get-file
-
-```python
-# test_drive_api_coverage_live (to be wired in final evidence branch)
-import os, sys, subprocess
-from pathlib import Path
-
-folder_id = os.environ["H2T_E2E_DRIVE_FOLDER_ID"]
-title = "h2t-e2e-connector-api-drive.md"
-tmp = Path("tmp-e2e-drive.md")
-
-# First upload
-tmp.write_text("# First\n\nHello", encoding="utf-8")
-result = subprocess.run(
-    [sys.executable, "-m", "h2t_ops.cli", "drive", "upload",
-     str(tmp), "--parent-id", folder_id, "--update-existing", "--json"],
-    capture_output=True, text=True,
-)
-assert result.returncode == 0
-import json
-data = json.loads(result.stdout)
-file_id = data["result"]["file_id"]
-
-# Second upload (update)
-tmp.write_text("# Second\n\nHello **bold**", encoding="utf-8")
-result2 = subprocess.run(
-    [sys.executable, "-m", "h2t_ops.cli", "drive", "upload",
-     str(tmp), "--parent-id", folder_id, "--update-existing", "--json"],
-    capture_output=True, text=True,
-)
-assert result2.returncode == 0
-assert json.loads(result2.stdout)["result"]["action"] == "updated"
-
-# get-file
-gf = subprocess.run(
-    [sys.executable, "-m", "h2t_ops.cli", "drive", "get-file", file_id, "--json"],
-    capture_output=True, text=True,
-)
-assert gf.returncode == 0
-
-# Cleanup: trash then delete manually
-# h2t-ops drive trash FILE_ID --confirm-name "h2t-e2e-connector-api-drive" --json
-# h2t-ops drive delete FILE_ID --confirm-name "h2t-e2e-connector-api-drive" --confirm-permanent --json
-```

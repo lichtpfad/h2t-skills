@@ -1,3 +1,11 @@
+---
+title: "Design: draw.io Round-Trip Position & Style Preservation"
+status: "draft"
+date: "2026-03-10"
+milestone: ""
+issue: "none"
+reason: "predates the issue field; the round-trip it describes shipped in h2t-drawio generate (--reset); moved out of the drawio skill folder (#623)"
+---
 # Design: draw.io Round-Trip Position & Style Preservation
 
 **Date:** 2026-03-10

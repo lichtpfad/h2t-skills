@@ -16,8 +16,9 @@ Measured 2026-08-28 across the 29 shipped `SKILL.md`.
 | `uv` | 10 skills | the one hard prerequisite of the pack; supplies every interpreter |
 | `gh` | 7 skills | GitHub CLI, authenticated |
 | `h2t-snap` | `h2t-core:snap`, `h2t-core:project-audit` | prebuilt, free, both platforms — see below |
-| `drawio`, `node` | `h2t-arch:drawio` | draw.io desktop app + Node runtime |
+| `drawio` | `h2t-arch:drawio` | draw.io desktop app (export only) |
 | `npx` | `h2t-dev:pre-merge-check` | ships with Node |
+| `gitleaks` | `h2t-dev:pre-merge-check` (secret scan) | separate binary (Homebrew, release download); without it the step reports "secrets not checked", never a pass |
 | `llm-kb-engine` | `h2t-ops:kb` | `uv tool install`; KB location from `H2T_KB_ROOT` |
 | `npx` + `@playwright/mcp` | `h2t-creative:browser-qa` | fetched on demand; Node is the prerequisite, first run pulls a Chromium build |
 | `playwright` (Python) + Chrome | `h2t-creative check` (`h2t-creative:deck` Step 3c) | extra `creative-qa`; uses the system Chrome, else Playwright's own Chromium; exit 3 if neither |

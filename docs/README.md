@@ -105,6 +105,8 @@ See also: [ADR Index](adr/index.md)
 | [h2t-creative Step 3: Modularization Plan](superpowers/plans/2026-05-04-h2t-creative-step3-modularization.md) | 2026-05-04 |
 | [h2t-creative R1 Legacy Fidelity Implementation Plan](superpowers/plans/2026-05-04-h2t-creative-r1-legacy-fidelity.md) | 2026-05-04 |
 | [h2t-creative: Style Extraction Pipeline](superpowers/plans/2026-05-04-h2t-creative-extraction-pipeline.md) | 2026-05-04 |
+| [draw.io Round-Trip Position & Style Preservation: design](superpowers/plans/2026-03-10-drawio-roundtrip-design.md) | 2026-03-10 |
+| [draw.io Round-Trip Preservation Implementation Plan](superpowers/plans/2026-03-10-drawio-roundtrip-impl.md) | 2026-03-10 |
 
 ## Reports
 
