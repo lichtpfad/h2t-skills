@@ -776,6 +776,13 @@ def _fix_index(repo, mp):
     lint._run_fix_index(repo, apply=True, plan_file=str(repo.parent / "index-plan.json"))
 
 
+def _doctor_record(repo, mp):
+    from h2t_ops.tools.docs import lint
+    lint._run_doctor(repo, json_output=True, no_pymarkdown=True, record=True)
+    lint._run_doctor(repo, json_output=True, no_pymarkdown=True, record=True, since_last=True)
+    assert len((repo / ".h2t/lint-state.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+
+
 def _retire_setup(repo, mp):
     _git_repo(repo, {"docs/superpowers/plans/2020-01-05-old.md": _OPEN_PLAN},
               untracked={"docs/superpowers/specs/2020-01-05-loose.md": _OPEN_PLAN})
@@ -863,6 +870,7 @@ REPO_SCENARIOS: dict[str, tuple] = {
     "h2t-docs-init": (_plain_repo, _docs_init, ()),
     "h2t-docs-lint fix-safe": (_fix_safe_setup, _fix_safe, ()),
     "h2t-docs-lint fix-index": (_fix_index_setup, _fix_index, ()),
+    "h2t-docs-lint doctor": (_plain_repo, _doctor_record, ()),
     "h2t-docs-lint retire": (_retire_setup, _retire, ()),
     "h2t-docs-lint new": (_plain_repo, _docs_new, ()),
     "docs-index": (_fix_index_setup, _docs_index, ()),
@@ -1145,6 +1153,7 @@ CASES: list[Case] = [
     _repo_case("repo.docs-init", "h2t-docs-init"),
     _repo_case("repo.docs-lint.fix-safe", "h2t-docs-lint fix-safe"),
     _repo_case("repo.docs-lint.fix-index", "h2t-docs-lint fix-index"),
+    _repo_case("repo.docs-lint.doctor", "h2t-docs-lint doctor"),
     _repo_case("repo.docs-lint.retire", "h2t-docs-lint retire"),
     _repo_case("repo.docs-lint.new", "h2t-docs-lint new"),
     _repo_case("repo.docs-index", "docs-index"),

@@ -397,10 +397,39 @@ def cmd_github(args: argparse.Namespace) -> dict:
     r = _run(cmd)
     if r.returncode == 0:
         url = r.stdout.strip() or f"https://github.com/{args.github}"
-        repo_name_only = args.github.split("/")[-1] if "/" in args.github else args.github
-        sl = run_sync_labels(repo_name_only)
-        return {"status": "ok", "repo": args.github, "url": url, "sync_labels": sl["status"]}
+        # The full slug: sync_labels hands it to `gh --repo`, where a bare name means the
+        # configured owner, not the repository just created.
+        sl = run_sync_labels(args.github)
+        result = {"status": "ok", "repo": args.github, "url": url,
+                  "sync_labels": {**sl, "repo": args.github, "applied": sl["status"] == "ok"}}
+        titles = [t.strip() for t in (getattr(args, "milestones", None) or "").split(",") if t.strip()]
+        if titles:
+            result["milestones"] = create_milestones(args.github, titles)
+        return result
     return {"status": "error", "error": r.stderr.strip()}
+
+
+def create_milestones(slug: str, titles: list[str]) -> dict:
+    """Create each milestone through the REST endpoint; gh has no `milestone` command.
+
+    A title the repository already has (open or closed) is reported, not created again.
+    """
+    out: dict[str, list] = {"created": [], "existing": [], "failed": []}
+    r = _run(["gh", "api", f"repos/{slug}/milestones?state=all", "--paginate", "--jq", ".[].title"])
+    have = set(r.stdout.splitlines()) if r.returncode == 0 else set()
+    for title in titles:
+        if title in have:
+            out["existing"].append(title)
+            continue
+        c = _run(["gh", "api", f"repos/{slug}/milestones", "-f", f"title={title}"])
+        if c.returncode == 0:
+            out["created"].append(title)
+            have.add(title)
+        elif "already_exists" in c.stderr:
+            out["existing"].append(title)
+        else:
+            out["failed"].append({"title": title, "error": c.stderr.strip()[:200]})
+    return out
 
 
 def run_docs_init(repo_name: str, project_dir: Path, *, template: str = "code_repo") -> dict:
@@ -561,6 +590,8 @@ def main() -> None:
     p_gh.add_argument("--description", default="")
     p_gh.add_argument("--source", required=True, help="local project directory")
     p_gh.add_argument("--private", action="store_true")
+    p_gh.add_argument("--milestones", default=None,
+                      help="comma-separated milestone titles to create, e.g. 'M1,M2'")
 
     args = parser.parse_args()
 
