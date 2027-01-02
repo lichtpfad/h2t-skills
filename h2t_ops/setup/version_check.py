@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -13,6 +14,11 @@ def _bootstrap_hint() -> str:
     # _release.py is written by scripts/release.py; in a checkout it is empty.
     command = _release.BOOTSTRAP_COMMAND or "h2t-setup"
     return f"h2t-ops не установлен как инструмент uv. Выполни: {command} sync"
+
+
+def _semver(name: str) -> tuple[int, int, int] | None:
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", name)
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
 def _norm(path: str) -> str:
@@ -32,6 +38,12 @@ def check(expect: str, which=shutil.which) -> dict:
     install = state.read()
     if install is None:
         return _result(False, "not_installed", _bootstrap_hint())
+    wanted, running = _semver(expect), _semver(h2t_ops.__version__)
+    if h2t_ops.__version__ == install.version and wanted and running and wanted < running:
+        # A Claude Code process started before the update keeps the old skills, /clear included.
+        return _result(False, "version", (
+            f"Навык в этом окне старый ({expect}), программа уже {h2t_ops.__version__}. "
+            "Набери /reload-plugins; если не помогло, перезапусти Claude Code"))
     if h2t_ops.__version__ != expect or h2t_ops.__version__ != install.version:
         return _result(False, "version", (
             f"Ожидалась версия {expect}, запущена {h2t_ops.__version__}, "
