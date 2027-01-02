@@ -23,7 +23,7 @@ from h2t_ops.core import output, paths, store
 from h2t_ops.core.errors import ConfigError, H2TError
 from h2t_ops.setup import harness_claude, manifest, state
 from h2t_ops.setup.manifest import render
-from h2t_ops.setup.version_check import inside
+from h2t_ops.setup.version_check import _semver, inside
 
 # Set to the target version before the re-launch. If the process it starts is still not the
 # target, the release's bootstrap does not produce its own version, and launching it again
@@ -614,11 +614,6 @@ def _plugins_step(mode: str, target: dict, names: list[str], harness: dict, clau
     if not changed:
         report.done.append(f"Claude Code: {', '.join(names)} already at {version}")
     return changed
-
-
-def _semver(name: str) -> tuple[int, int, int] | None:
-    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", name)
-    return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
 def _remove_tree(d: Path) -> None:

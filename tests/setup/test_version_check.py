@@ -44,6 +44,29 @@ def test_expect_matches_but_install_version_differs(tmp_path):
     assert r["reason"] == "version"
 
 
+def test_skill_older_than_the_install_hints_reload_not_sync(tmp_path, monkeypatch):
+    # 4.10.0 against 4.9.0: a string comparison would call the skill the newer side.
+    monkeypatch.setattr(h2t_ops, "__version__", "4.10.0")
+    _commit(tmp_path / "tools", version="4.10.0")
+    r = version_check.check("4.9.0", which=lambda n: str(tmp_path / "tools/bin" / n))
+    assert (r["ok"], r["reason"]) == (False, "version")
+    assert "/reload-plugins" in r["hint"] and "h2t-setup" not in r["hint"]
+    assert "4.9.0" in r["hint"] and "4.10.0" in r["hint"]
+
+
+@pytest.mark.parametrize("expect, installed", [
+    ("4.11.0", "4.10.0"),  # the skill is newer than the CLI
+    ("4.9.0", "4.9.0"),    # the running copy is not the recorded install
+    ("garbage", "4.10.0"),
+])
+def test_other_version_mismatches_still_hint_sync(tmp_path, monkeypatch, expect, installed):
+    monkeypatch.setattr(h2t_ops, "__version__", "4.10.0")
+    _commit(tmp_path / "tools", version=installed)
+    r = version_check.check(expect, which=lambda n: str(tmp_path / "tools/bin" / n))
+    assert r["reason"] == "version"
+    assert "h2t-setup sync" in r["hint"] and "/reload-plugins" not in r["hint"]
+
+
 def test_entry_point_outside_tool_root_is_path(tmp_path):
     _commit(tmp_path / "tools")
 

@@ -6,6 +6,10 @@ One CHANGELOG for the whole pack from 4.0.0 on. The per-plugin files
 
 ## Unreleased
 
+- `h2t-ops version --expect`: when the skill is older than the installed CLI, the hint says to
+  reload the plugins (`/reload-plugins`, else restart Claude Code) instead of `h2t-setup sync`.
+  A window opened before an update keeps the old skills; the install itself is current.
+
 ## 4.2.0
 
 ### Guards on outward and unpushed work
